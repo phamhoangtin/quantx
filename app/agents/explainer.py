@@ -1,0 +1,1 @@
+# Explain signal → natural language

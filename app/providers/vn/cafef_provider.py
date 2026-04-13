@@ -1,0 +1,1 @@
+# CafeF scraper — fallback price

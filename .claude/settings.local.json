@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /Users/tinpham/Documents/QuantX -type f \\\\\\( -name \"*.py\" -o -name \"*.txt\" -o -name \"*.toml\" -o -name \"*.yml\" -o -name \"*.yaml\" -o -name \".env*\" \\\\\\) ! -path \"*/.venv*\" ! -path \"*/__pycache__*\" ! -path \"*/.git/*\" -exec wc -l {} +)"
+    ]
+  }
+}

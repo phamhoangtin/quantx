@@ -1,0 +1,142 @@
+"""
+Repository cho bảng signal_daily.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import date
+
+import duckdb
+import pandas as pd
+
+
+@dataclass
+class SignalRow:
+    ticker: str
+    signal_date: date
+    market: str
+    swing_score: float
+    position_score: float
+    composite_score: float
+    recommendation: str             # BUY | WATCH | AVOID
+    breakdown: dict = field(default_factory=dict)
+    llm_explanation: str | None = None
+
+
+class SignalRepository:
+
+    def __init__(self, conn: duckdb.DuckDBPyConnection) -> None:
+        self._conn = conn
+
+    # ── Write ─────────────────────────────────────────────────
+
+    def upsert(self, signal: SignalRow) -> None:
+        existing = self._conn.execute(
+            "SELECT id FROM signal_daily WHERE ticker = ? AND signal_date = ?",
+            [signal.ticker, str(signal.signal_date)],
+        ).fetchone()
+
+        if existing:
+            self._conn.execute("""
+                UPDATE signal_daily SET
+                    swing_score     = ?,
+                    position_score  = ?,
+                    composite_score = ?,
+                    recommendation  = ?,
+                    breakdown       = ?,
+                    llm_explanation = ?
+                WHERE ticker = ? AND signal_date = ?
+            """, [
+                signal.swing_score, signal.position_score, signal.composite_score,
+                signal.recommendation, json.dumps(signal.breakdown),
+                signal.llm_explanation,
+                signal.ticker, str(signal.signal_date),
+            ])
+        else:
+            row_id = self._next_id()
+            self._conn.execute("""
+                INSERT INTO signal_daily
+                    (id, ticker, signal_date, market,
+                     swing_score, position_score, composite_score,
+                     recommendation, breakdown, llm_explanation)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, [
+                row_id, signal.ticker, str(signal.signal_date), signal.market,
+                signal.swing_score, signal.position_score, signal.composite_score,
+                signal.recommendation, json.dumps(signal.breakdown),
+                signal.llm_explanation,
+            ])
+
+    def update_explanation(self, ticker: str, signal_date: date, text: str) -> None:
+        self._conn.execute(
+            "UPDATE signal_daily SET llm_explanation = ? "
+            "WHERE ticker = ? AND signal_date = ?",
+            [text, ticker, str(signal_date)],
+        )
+
+    # ── Read ──────────────────────────────────────────────────
+
+    def get_top_today(
+        self,
+        signal_date: date,
+        market: str | None = None,
+        limit: int = 10,
+    ) -> pd.DataFrame:
+        """Top N signals cho một ngày, sorted by composite_score DESC."""
+        query = """
+            SELECT s.ticker, sym.name, sym.market,
+                   s.composite_score, s.swing_score, s.position_score,
+                   s.recommendation, s.llm_explanation, s.breakdown
+            FROM signal_daily s
+            JOIN symbol sym ON s.ticker = sym.ticker
+            WHERE s.signal_date = ?
+        """
+        params: list = [str(signal_date)]
+
+        if market:
+            query += " AND sym.market = ?"
+            params.append(market)
+
+        query += " ORDER BY s.composite_score DESC LIMIT ?"
+        params.append(limit)
+
+        return self._conn.execute(query, params).df()
+
+    def get_history(self, ticker: str, days: int = 30) -> pd.DataFrame:
+        return self._conn.execute("""
+            SELECT signal_date, composite_score, swing_score,
+                   position_score, recommendation
+            FROM signal_daily
+            WHERE ticker = ?
+            ORDER BY signal_date DESC
+            LIMIT ?
+        """, [ticker, days]).df()
+
+    def get_latest(self, ticker: str) -> dict | None:
+        row = self._conn.execute("""
+            SELECT ticker, signal_date, market,
+                   swing_score, position_score, composite_score,
+                   recommendation, breakdown, llm_explanation
+            FROM signal_daily
+            WHERE ticker = ?
+            ORDER BY signal_date DESC LIMIT 1
+        """, [ticker]).fetchone()
+
+        if not row:
+            return None
+
+        return {
+            "ticker": row[0], "signal_date": row[1], "market": row[2],
+            "swing_score": row[3], "position_score": row[4],
+            "composite_score": row[5], "recommendation": row[6],
+            "breakdown": json.loads(row[7]) if row[7] else {},
+            "llm_explanation": row[8],
+        }
+
+    # ── Private ───────────────────────────────────────────────
+
+    def _next_id(self) -> int:
+        return self._conn.execute(
+            "SELECT COALESCE(MAX(id), 0) + 1 FROM signal_daily"
+        ).fetchone()[0]

@@ -1,0 +1,59 @@
+# ===== Core API =====
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings          # BaseSettings + .env loading (replaces python-dotenv)
+
+# ===== Data processing =====
+pandas
+numpy
+
+# ===== Market data =====
+yfinance
+vnstock                    # VN market: HOSE/HNX/UPCOM
+moomoo-api                 # Global: US/HK/SG/JP (requires OpenD gateway)
+
+# ===== Technical indicators =====
+pandas-ta                  # 130+ indicators, no TA-Lib compile needed
+
+# ===== Backtesting =====
+vectorbt                   # vectorized, fast — replaces backtrader
+
+# ===== Database =====
+duckdb                     # primary DB (embedded, no server)
+sqlalchemy                 # ORM for future migration to PostgreSQL
+
+# ===== Scheduler =====
+apscheduler                # cron jobs: sync prices, calc indicators, morning report
+
+# ===== LLM =====
+anthropic                  # Claude API for explain/tag/report/Q&A agents
+
+# ===== Notification =====
+python-telegram-bot        # morning report delivery
+
+# ===== HTTP / scraping =====
+requests
+httpx                      # async HTTP (for providers)
+beautifulsoup4             # CafeF news scraper
+feedparser                 # Reuters/CafeF RSS parser
+
+# ===== UI =====
+streamlit
+plotly
+
+# ===== Config =====
+python-dotenv              # fallback .env loader
+
+# ===== Utilities =====
+tenacity                   # retry logic for flaky API calls
+loguru                     # structured logging (cleaner than logging module)
+
+# ===== Dev / notebook =====
+ipython
+jupyter
+pytest
+pytest-asyncio
+
+redis        
+psycopg2    
