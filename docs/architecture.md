@@ -1,5 +1,9 @@
 # StockLens — Architecture
 
+> Steering / tech stack / decisions / commands → [../AGENTS.md](../AGENTS.md).
+> Current task state → [../TASKS.md](../TASKS.md).
+> File này tập trung **thiết kế**: layer diagram, data flow, agent contracts, roadmap.
+
 > **Mục tiêu cốt lõi**: Mỗi sáng 07:00 SGT, hệ thống tự động pull giá đóng cửa,
 > tính toán technical indicators, scoring và gửi Telegram report
 > "Top 10 mã nên xem xét hôm nay — và tại sao".
@@ -30,7 +34,7 @@
 └──────────────────────────┬──────────────────────────┘
                            ↓
 ┌─────────────────────────────────────────────────────┐
-│  3. STORAGE         DuckDB — 8 tables                │
+│  3. STORAGE         DuckDB — 10 tables               │
 └──────────────────────────┬──────────────────────────┘
                            ↓
 ┌─────────────────────────────────────────────────────┐
@@ -85,7 +89,7 @@ Dùng `tenacity` cho retry logic. Mọi job đều ghi kết quả vào `ingesti
 **Database file**: `data/duckdb/stocklens.duckdb`
 **Schema init**: `app/storage/schema.py`
 
-### 8 bảng chính
+### 10 bảng chính
 
 ```
 symbol              Master list — ticker, market, sector, benchmark
@@ -261,34 +265,7 @@ User input (tiếng Việt hoặc English)
 
 ---
 
-## Những gì KHÔNG build (intentional)
-
-| Không build | Lý do |
-|---|---|
-| ML price prediction / forecast model | Không có edge thực, hallucination risk |
-| Real-time / intraday data | Daily EOD đủ cho strategy này |
-| Auto order execution | Analysis tool only — manual execute trên moomoo |
-| Multi-user auth | Solo use cho v1 |
-| Options / derivatives | Equities only |
-| Redis | Chưa cần cho single-user |
-| PostgreSQL | DuckDB đủ cho MVP |
-
----
-
-## Tech stack
-
-| Layer | Technology | Lý do chọn |
-|---|---|---|
-| Database | DuckDB | Embedded, zero-config, analytical queries nhanh |
-| Data VN | vnstock | Tốt nhất cho HOSE/HNX, free, Python native |
-| Data Global | moomoo-api + yfinance | Tận dụng account sẵn có |
-| Indicators | pandas-ta | 130+ indicators, không cần TA-Lib compile |
-| Backtesting | vectorbt | Vectorized, nhanh hơn backtrader 50-100x |
-| Scheduler | APScheduler | Đơn giản, không cần Airflow giai đoạn đầu |
-| LLM | Anthropic Claude API | claude-sonnet-4-20250514 |
-| Notification | python-telegram-bot | Free, dễ format |
-| Dashboard | Streamlit → FastAPI + Next.js | Streamlit cho MVP, migrate sau |
-| Config | pydantic-settings | Type-safe .env loading |
+> Tech stack chi tiết và "Out of scope" → xem [../AGENTS.md](../AGENTS.md). Phần dưới là roadmap thiết kế gốc.
 
 ---
 

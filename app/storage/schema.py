@@ -12,6 +12,18 @@ from __future__ import annotations
 SCHEMA_SQL = """
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- SEQUENCES — auto-increment IDs
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE SEQUENCE IF NOT EXISTS seq_price;
+CREATE SEQUENCE IF NOT EXISTS seq_dividend;
+CREATE SEQUENCE IF NOT EXISTS seq_indicator;
+CREATE SEQUENCE IF NOT EXISTS seq_signal;
+CREATE SEQUENCE IF NOT EXISTS seq_event;
+CREATE SEQUENCE IF NOT EXISTS seq_portfolio;
+CREATE SEQUENCE IF NOT EXISTS seq_backtest;
+CREATE SEQUENCE IF NOT EXISTS seq_ingestion_log;
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- SYMBOL — danh sách mã chứng khoán
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS symbol (

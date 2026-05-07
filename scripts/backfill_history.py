@@ -1,1 +1,227 @@
-# python scripts/backfill_history.py --years 10
+"""
+Backfill lịch sử giá cho một thị trường.
+
+Dùng một lần để nạp N năm dữ liệu vào DuckDB.
+Idempotent — chạy lại an toàn, tự resume từ ngày cuối đã có trong DB.
+
+Usage:
+    # Backfill VN 10 năm (toàn bộ symbols từ vnstock)
+    python scripts/backfill_history.py --market VN --years 10
+
+    # Backfill US 5 năm
+    python scripts/backfill_history.py --market US --years 5
+
+    # Một ticker cụ thể
+    python scripts/backfill_history.py --market VN --ticker VCB --years 10
+
+    # Force re-fetch (bỏ qua resume)
+    python scripts/backfill_history.py --market VN --years 5 --force
+
+    # Giới hạn số lượng symbols (test nhanh)
+    python scripts/backfill_history.py --market VN --years 1 --limit 20
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+# Thêm project root vào sys.path để import app.*
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from app.core.constants import Market
+from app.core.logging import logger
+from app.ingestion.price_ingestion import PriceIngestion
+from app.storage.database import db_session
+from app.storage.schema import init_schema
+
+
+# ── Provider factory ──────────────────────────────────────────────────────────
+
+def _get_provider(market: str):
+    if market == Market.VN:
+        from app.providers.vn.vnstock_provider import VnstockProvider
+        return VnstockProvider()
+    else:
+        from app.providers.global_markets.yfinance_provider import YfinanceProvider
+        return YfinanceProvider()
+
+
+def _get_symbols(market: str, provider, limit: int | None) -> list[dict]:
+    """Lấy danh sách symbols — từ provider hoặc từ bảng symbol trong DB."""
+    logger.info(f"[backfill] Đang lấy danh sách symbols cho market={market} ...")
+    symbols = provider.fetch_symbols(market)
+
+    if not symbols:
+        logger.error(f"[backfill] Không lấy được symbols cho {market}")
+        return []
+
+    if limit:
+        symbols = symbols[:limit]
+        logger.info(f"[backfill] Giới hạn {limit} symbols (--limit)")
+
+    logger.info(f"[backfill] {len(symbols)} symbols sẽ được backfill")
+    return symbols
+
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+
+# Delay mặc định theo rate limit tier
+_DEFAULT_DELAY: dict[str, float] = {
+    "guest":     3.5,   # 20 req/phút
+    "community": 1.0,   # 60 req/phút
+    "sponsor":   0.3,   # 180+ req/phút
+}
+
+
+def run(
+    market: str,
+    years: int,
+    ticker: str | None,
+    force: bool,
+    limit: int | None,
+    delay: float | None,
+) -> int:
+    """
+    Chạy backfill. Trả về exit code (0 = thành công).
+    """
+    end_date = date.today()
+    start_date = date(end_date.year - years, end_date.month, end_date.day)
+
+    # Tính delay: CLI override > tự detect theo API key
+    if delay is not None:
+        request_delay = delay
+    else:
+        from app.core.config import settings  # noqa: PLC0415
+        request_delay = _DEFAULT_DELAY["community"] if settings.vnstock_api_key else _DEFAULT_DELAY["guest"]
+
+    logger.info("=" * 60)
+    logger.info(f"[backfill] market={market}  years={years}  {start_date} → {end_date}")
+    logger.info(f"[backfill] delay={request_delay}s/ticker  (guest=3.5s, community=1.0s)")
+    if ticker:
+        logger.info(f"[backfill] single ticker mode: {ticker}")
+    if force:
+        logger.warning("[backfill] --force: bỏ qua resume, fetch lại toàn bộ")
+    logger.info("=" * 60)
+
+    provider = _get_provider(market)
+
+    with db_session() as conn:
+        # Đảm bảo schema đã tồn tại
+        init_schema(conn)
+
+        ingestion = PriceIngestion(conn, provider)
+
+        if ticker:
+            # ── Single ticker mode ─────────────────────────────────────────
+            # Upsert symbol trước nếu chưa có
+            symbol_info = {
+                "ticker": ticker.upper(),
+                "market": market,
+                "benchmark": "VNINDEX" if market == Market.VN else "SPY",
+            }
+            ingestion.ensure_symbols([symbol_info])
+
+            result = ingestion.ingest_ticker(
+                ticker.upper(), start_date, end_date, force=force
+            )
+
+            if result.status == "error":
+                logger.error(f"[backfill] FAILED: {ticker} — {result.error_msg}")
+                return 1
+
+            logger.info(
+                f"[backfill] DONE: {ticker} — {result.rows_added} rows ({result.status})"
+            )
+            return 0
+
+        else:
+            # ── Batch mode ─────────────────────────────────────────────────
+            symbols = _get_symbols(market, provider, limit)
+            if not symbols:
+                return 1
+
+            # Upsert tất cả symbols vào DB trước
+            n_symbols = ingestion.ensure_symbols(symbols)
+            logger.info(f"[backfill] Đã upsert {n_symbols} symbols vào DB")
+
+            tickers = [s["ticker"] for s in symbols]
+            summary = ingestion.ingest_batch(
+                tickers, start_date, end_date,
+                force=force,
+                request_delay=request_delay,
+            )
+
+            logger.info("=" * 60)
+            logger.info(f"[backfill] KẾT QUẢ:")
+            logger.info(f"  Tổng symbols   : {summary.total}")
+            logger.info(f"  Thành công     : {summary.ok}")
+            logger.info(f"  Đã có / skip   : {summary.skipped}")
+            logger.info(f"  Lỗi            : {summary.errors}")
+            logger.info(f"  Rows đã thêm   : {summary.rows_added:,}")
+            if summary.failed_tickers:
+                logger.warning(f"  Tickers lỗi    : {', '.join(summary.failed_tickers[:20])}")
+            logger.info("=" * 60)
+
+            return 1 if summary.errors > 0 and summary.ok == 0 else 0
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Backfill lịch sử giá vào StockLens DuckDB",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__,
+    )
+    parser.add_argument(
+        "--market",
+        required=True,
+        choices=[m.value for m in Market],
+        help="Thị trường: VN | US | HK | SG | JP",
+    )
+    parser.add_argument(
+        "--years",
+        type=int,
+        default=10,
+        help="Số năm lịch sử cần lấy (mặc định: 10)",
+    )
+    parser.add_argument(
+        "--ticker",
+        default=None,
+        help="Chỉ backfill một ticker cụ thể (không bắt buộc)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        default=False,
+        help="Fetch lại toàn bộ, bỏ qua resume từ last_date",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Giới hạn số symbols (hữu ích khi test)",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=None,
+        help=(
+            "Giây chờ giữa mỗi request (mặc định: 3.5 cho Guest). "
+            "Community API key: 1.0 | Sponsor: 0.3"
+        ),
+    )
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    exit_code = run(
+        market=args.market,
+        years=args.years,
+        ticker=args.ticker,
+        force=args.force,
+        limit=args.limit,
+        delay=args.delay,
+    )
+    sys.exit(exit_code)

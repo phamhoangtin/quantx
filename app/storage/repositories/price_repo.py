@@ -52,7 +52,7 @@ class PriceRepository:
             INSERT INTO price_daily
                 (id, ticker, trade_date, open, high, low, close, adj_close, volume, source)
             SELECT
-                nextval('seq_price') AS id,
+                (SELECT COALESCE(MAX(id), 0) FROM price_daily) + ROW_NUMBER() OVER () AS id,
                 ticker, trade_date, open, high, low, close, adj_close, volume, source
             FROM df
             ON CONFLICT (ticker, trade_date) DO UPDATE SET

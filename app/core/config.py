@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     anthropic_model: str = Field("claude-sonnet-4-20250514")
     telegram_bot_token: str = Field("")
     telegram_chat_id: str = Field("")
+    vnstock_api_key: str = Field("")        # Community: 60 req/phút | Guest: 20 req/phút
     moomoo_host: str = Field("127.0.0.1")
     moomoo_port: int = Field(11111)
     vn_benchmark: str = Field("VNINDEX")

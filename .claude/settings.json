@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python scripts/backfill_history.py --market VN --years 1 --limit 3)",
+      "Bash(python scripts/init_db.py)",
+      "Bash(python -c \"import vnstock; help\\(vnstock.Vnstock\\)\")",
+      "Bash(python -c ':*)",
+      "Bash(awk ' *)",
+      "Bash(python -c \" *)",
+      "Bash(.venv_quantx/bin/python -m pip install --upgrade vnstock vnai)",
+      "Bash(.venv_quantx/bin/python -c ' *)",
+      "Bash(.venv_quantx/bin/python -c \" *)"
+    ],
+    "additionalDirectories": [
+      "/Users/tinpham/Documents/QuantX/logs"
+    ]
+  }
+}
