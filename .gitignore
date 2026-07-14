@@ -1,2 +1,5 @@
 .venv*
 .vscode/*
+
+# Local DuckDB databases
+data/duckdb/*.duckdb
