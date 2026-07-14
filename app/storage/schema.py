@@ -1,11 +1,19 @@
 # CREATE TABLE statements
 """
-DuckDB schema — tất cả CREATE TABLE IF NOT EXISTS.
+DuckDB schema — v2 (plan v2: scoring variant theo market, hard filters,
+~50 cột indicators, adjusted close rule, Hurst on-demand).
 
 Chạy trực tiếp:
     python app/storage/schema.py
 
 Hoặc tự động khi app khởi động qua app/storage/database.py → init_db()
+
+`init_schema()` idempotent:
+  - Detect schema v1 cũ (qua sự hiện diện của cột `golden_cross`) → DROP
+    indicator_daily + signal_daily để recreate theo v2.
+  - ALTER market_config thêm 2 cột mới (idempotent).
+  - Re-seed market_config với scoring_variant + liquidity_threshold.
+  - CREATE TABLE IF NOT EXISTS cho mọi bảng còn lại.
 """
 from __future__ import annotations
 
@@ -71,7 +79,7 @@ CREATE TABLE IF NOT EXISTS dividend (
 );
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- INDICATOR_DAILY — technical indicators (pre-computed, không tính on-the-fly)
+-- INDICATOR_DAILY — technical indicators v2 (~50 cột, dùng adj_close)
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS indicator_daily (
     id              BIGINT PRIMARY KEY,
@@ -79,40 +87,79 @@ CREATE TABLE IF NOT EXISTS indicator_daily (
     calc_date       DATE    NOT NULL,
 
     -- Trend
-    ema_20          DECIMAL(18,4),
-    ema_50          DECIMAL(18,4),
-    ema_200         DECIMAL(18,4),
-    adx_14          DECIMAL(8,4),
-    golden_cross    BOOLEAN,        -- ema_20 vừa cắt lên trên ema_50
-    death_cross     BOOLEAN,        -- ema_20 vừa cắt xuống dưới ema_50
+    ema_20                      DECIMAL(18,4),
+    ema_50                      DECIMAL(18,4),
+    ema_200                     DECIMAL(18,4),
+    sma_50                      DECIMAL(18,4),
+    sma_200                     DECIMAL(18,4),
+    adx_14                      DECIMAL(8,4),
+    ema20_above_ema50           BOOLEAN,
+    ema50_above_ema200          BOOLEAN,
+    trend_alignment_flag        BOOLEAN,    -- ema_20 > ema_50 > ema_200
 
     -- Momentum
-    rsi_14          DECIMAL(8,4),
-    macd_line       DECIMAL(18,6),
-    macd_signal     DECIMAL(18,6),
-    macd_hist       DECIMAL(18,6),
-    stoch_k         DECIMAL(8,4),
-    stoch_d         DECIMAL(8,4),
-    cci_20          DECIMAL(10,4),
-    williams_r      DECIMAL(8,4),
+    rsi_14                      DECIMAL(8,4),
+    macd_line                   DECIMAL(18,6),
+    macd_signal                 DECIMAL(18,6),
+    macd_hist                   DECIMAL(18,6),
+    macd_hist_cross_positive    BOOLEAN,    -- EVENT: hist_t > 0 AND hist_t-1 <= 0
+    macd_bullish_cross          BOOLEAN,    -- EVENT: macd_line cross trên macd_signal
+    stoch_k                     DECIMAL(8,4),
+    stoch_d                     DECIMAL(8,4),
+    stoch_oversold_cross        BOOLEAN,    -- EVENT: K cross trên D & min(K_3d) < 20
+    cci_20                      DECIMAL(10,4),
 
     -- Volatility
-    bb_upper        DECIMAL(18,4),
-    bb_middle       DECIMAL(18,4),
-    bb_lower        DECIMAL(18,4),
-    bb_pct_b        DECIMAL(8,4),   -- vị trí giá trong dải BB (0=lower, 1=upper)
-    atr_14          DECIMAL(18,4),
+    bb_upper                    DECIMAL(18,4),
+    bb_middle                   DECIMAL(18,4),
+    bb_lower                    DECIMAL(18,4),
+    bb_pct_b                    DECIMAL(10,4),
+    bb_width                    DECIMAL(10,4),
+    atr_14                      DECIMAL(18,4),
+    atr_pct                     DECIMAL(10,4),     -- atr_14 / close
+    volatility_20d              DECIMAL(10,6),     -- stdev(daily returns) 20d
+    volatility_60d              DECIMAL(10,6),     -- stdev(daily returns) 60d
+    ann_volatility_20d          DECIMAL(10,6),     -- volatility_20d * sqrt(252)
 
     -- Volume
-    obv             BIGINT,
-    vwap            DECIMAL(18,4),
-    mfi_14          DECIMAL(8,4),   -- Money Flow Index
+    obv                         BIGINT,
+    vwap_20d                    DECIMAL(18,4),
+    mfi_14                      DECIMAL(8,4),
+    avg_volume_20d              DECIMAL(20,4),
+    avg_volume_60d              DECIMAL(20,4),
+    avg_value_20d               DECIMAL(20,4),     -- avg(close * volume) 20d, đơn vị tiền
+    avg_value_60d               DECIMAL(20,4),
+    volume_ratio_20d            DECIMAL(10,4),     -- volume / avg_volume_20d
 
-    -- Derived / special
-    rs_score_6m     DECIMAL(8,4),   -- % outperform vs benchmark 126 ngày
-    rs_rank         INTEGER,        -- rank trong universe (1 = mạnh nhất)
-    dividend_yield  DECIMAL(8,4),   -- TTM dividend yield %
-    yield_vs_rfr    DECIMAL(8,4),   -- dividend_yield - risk_free_rate
+    -- Returns
+    return_1w                   DECIMAL(10,4),     -- % over 5 trading days
+    return_1m                   DECIMAL(10,4),     -- % over 21 trading days
+    return_3m                   DECIMAL(10,4),     -- % over 63 trading days
+    return_6m                   DECIMAL(10,4),     -- % over 126 trading days
+    return_1y                   DECIMAL(10,4),     -- % over 252 trading days
+
+    -- Relative strength (vs benchmark)
+    rs_score_3m                 DECIMAL(10,4),     -- stock_return_3m - benchmark_return_3m
+    rs_score_6m                 DECIMAL(10,4),
+    rs_rank_3m                  INTEGER,           -- percentile 0-100 trong universe
+    rs_rank_6m                  INTEGER,
+
+    -- Risk
+    rolling_high_252d           DECIMAL(18,4),
+    rolling_low_252d            DECIMAL(18,4),
+    distance_52w_high           DECIMAL(10,4),     -- (close - high_252) / high_252
+    distance_52w_low            DECIMAL(10,4),
+    current_drawdown            DECIMAL(10,4),     -- distance_52w_high (alias)
+    max_drawdown_252d           DECIMAL(10,4),     -- worst drawdown trong 252d
+    gap_pct                     DECIMAL(10,4),     -- (open - prev_close) / prev_close
+    abnormal_return_flag        BOOLEAN,           -- |return_1d| > threshold (today)
+    abnormal_volume_flag        BOOLEAN,           -- volume > 5x avg_volume_20d
+    data_quality_flag           BOOLEAN,           -- gap, missing, outlier → exclude
+
+    -- Dividend
+    dividend_yield              DECIMAL(8,4),
+    yield_vs_rfr                DECIMAL(8,4),
+    yield_above_rfr_flag        BOOLEAN,
 
     UNIQUE (ticker, calc_date)
 );
@@ -121,7 +168,7 @@ CREATE INDEX IF NOT EXISTS idx_indicator_ticker_date
     ON indicator_daily (ticker, calc_date DESC);
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- SIGNAL_DAILY — output của scoring engine
+-- SIGNAL_DAILY — output của scoring engine v2
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS signal_daily (
     id                  BIGINT PRIMARY KEY,
@@ -134,7 +181,8 @@ CREATE TABLE IF NOT EXISTS signal_daily (
     composite_score     DECIMAL(5,2),   -- 0.4*swing + 0.6*position
 
     recommendation      VARCHAR,        -- BUY | WATCH | AVOID
-    breakdown           JSON,           -- đóng góp từng indicator
+    score_components    JSON,           -- breakdown 4 component swing + 4 position
+                                        -- + filters_passed/failures + hurst metadata
     llm_explanation     TEXT,           -- giải thích tiếng Việt từ LLM agent
 
     UNIQUE (ticker, signal_date)
@@ -142,6 +190,25 @@ CREATE TABLE IF NOT EXISTS signal_daily (
 
 CREATE INDEX IF NOT EXISTS idx_signal_date_score
     ON signal_daily (signal_date DESC, composite_score DESC);
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- INDICATOR_HURST — Hurst on-demand cho BUY/WATCH list
+-- (Không bulk compute toàn universe — chỉ cho mã có recommendation IN BUY/WATCH)
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS indicator_hurst (
+    ticker          VARCHAR NOT NULL REFERENCES symbol(ticker),
+    market          VARCHAR NOT NULL,
+    calc_date       DATE    NOT NULL,
+    lookback_days   INTEGER NOT NULL DEFAULT 252,
+    hurst_value     DOUBLE  NOT NULL,
+    regime          VARCHAR NOT NULL,        -- mean_revert | random | trending
+    confidence      VARCHAR NOT NULL,        -- high | medium | low
+    computed_at     TIMESTAMP DEFAULT now(),
+    UNIQUE (ticker, calc_date, lookback_days)
+);
+
+CREATE INDEX IF NOT EXISTS idx_hurst_ticker_date
+    ON indicator_hurst (ticker, calc_date DESC);
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- MARKET_EVENT — Memory Tracker: events pinned lên price chart
@@ -209,23 +276,17 @@ CREATE TABLE IF NOT EXISTS backtest_run (
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- MARKET_CONFIG — risk-free rate & benchmark theo thị trường
--- Cập nhật thủ công hàng tháng
+-- v2: thêm scoring_variant + liquidity_threshold
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS market_config (
-    market          VARCHAR PRIMARY KEY,    -- VN | US | HK | SG | JP
-    benchmark       VARCHAR,
-    risk_free_rate  DECIMAL(6,4),           -- dạng decimal: 0.048 = 4.8%
-    currency        VARCHAR(3),
-    updated_at      TIMESTAMP DEFAULT now()
+    market               VARCHAR PRIMARY KEY,    -- VN | US | HK | SG | JP
+    benchmark            VARCHAR,
+    risk_free_rate       DECIMAL(6,4),           -- decimal: 0.048 = 4.8%
+    currency             VARCHAR(3),
+    scoring_variant      VARCHAR,                -- 'income' | 'growth'
+    liquidity_threshold  DOUBLE,                 -- avg_value_20d threshold (đơn vị tiền)
+    updated_at           TIMESTAMP DEFAULT now()
 );
-
--- Seed data — cập nhật risk_free_rate hàng tháng theo thực tế
-INSERT OR IGNORE INTO market_config VALUES
-    ('VN', 'VNINDEX', 0.048, 'VND', now()),   -- SBV 12-month deposit
-    ('US', 'SPY',     0.043, 'USD', now()),   -- Fed funds rate
-    ('HK', 'HSI',     0.042, 'HKD', now()),
-    ('SG', 'STI',     0.037, 'SGD', now()),
-    ('JP', 'NKY',     0.001, 'JPY', now());
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- INGESTION_LOG — audit trail cho mọi ETL job
@@ -245,9 +306,62 @@ CREATE TABLE IF NOT EXISTS ingestion_log (
 """
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Market config seed data — driven by Python để dùng được dynamic insert/update
+# ─────────────────────────────────────────────────────────────────────────────
+MARKET_CONFIG_SEED: list[dict] = [
+    {
+        "market": "VN",
+        "benchmark": "VNINDEX",
+        "risk_free_rate": 0.048,
+        "currency": "VND",
+        "scoring_variant": "income",
+        "liquidity_threshold": 2_000_000_000.0,   # 2 tỷ VND/ngày
+    },
+    {
+        "market": "US",
+        "benchmark": "SPY",
+        "risk_free_rate": 0.043,
+        "currency": "USD",
+        "scoring_variant": "growth",
+        "liquidity_threshold": 5_000_000.0,        # 5M USD/ngày
+    },
+    {
+        "market": "HK",
+        "benchmark": "HSI",
+        "risk_free_rate": 0.042,
+        "currency": "HKD",
+        "scoring_variant": "growth",
+        "liquidity_threshold": 10_000_000.0,       # 10M HKD/ngày
+    },
+    {
+        "market": "SG",
+        "benchmark": "STI",
+        "risk_free_rate": 0.037,
+        "currency": "SGD",
+        "scoring_variant": "growth",
+        "liquidity_threshold": 1_000_000.0,        # 1M SGD/ngày
+    },
+    {
+        "market": "JP",
+        "benchmark": "NKY",
+        "risk_free_rate": 0.001,
+        "currency": "JPY",
+        "scoring_variant": "growth",
+        "liquidity_threshold": 100_000_000.0,      # 100M JPY/ngày
+    },
+]
+
+
 def init_schema(conn=None) -> None:
     """
-    Tạo tất cả tables. Idempotent — safe để chạy nhiều lần.
+    Tạo / migrate schema. Idempotent — safe để chạy nhiều lần.
+
+    Bước:
+      1. Migrate v1 → v2 (drop indicator_daily + signal_daily nếu còn schema cũ).
+      2. Migrate market_config thêm 2 cột mới (idempotent).
+      3. Run SCHEMA_SQL → CREATE TABLE IF NOT EXISTS.
+      4. Re-seed market_config với scoring_variant + liquidity_threshold.
 
     Args:
         conn: DuckDB connection. Nếu None, tự mở từ settings.
@@ -262,11 +376,103 @@ def init_schema(conn=None) -> None:
         conn = duckdb.connect(settings.duckdb_path)
 
     try:
+        _migrate_v1_to_v2(conn)
+        _alter_market_config(conn)
         conn.execute(SCHEMA_SQL)
+        _seed_market_config(conn)
         _print_summary(conn)
     finally:
         if close_after:
             conn.close()
+
+
+def _migrate_v1_to_v2(conn) -> None:
+    """
+    Drop indicator_daily + signal_daily nếu vẫn theo schema v1.
+    Detection: cột `golden_cross` chỉ tồn tại trong v1.
+    """
+    indicator_v1 = _has_column(conn, "indicator_daily", "golden_cross")
+    signal_v1 = _has_column(conn, "signal_daily", "breakdown") and not _has_column(
+        conn, "signal_daily", "score_components"
+    )
+
+    if indicator_v1:
+        rows = conn.execute("SELECT COUNT(*) FROM indicator_daily").fetchone()[0]
+        print(f"⚠️  Detected indicator_daily v1 ({rows} rows) — dropping for v2 schema")
+        conn.execute("DROP TABLE indicator_daily")
+
+    if signal_v1:
+        rows = conn.execute("SELECT COUNT(*) FROM signal_daily").fetchone()[0]
+        print(f"⚠️  Detected signal_daily v1 ({rows} rows) — dropping for v2 schema")
+        conn.execute("DROP TABLE signal_daily")
+
+
+def _alter_market_config(conn) -> None:
+    """Add scoring_variant + liquidity_threshold nếu chưa có."""
+    if not _table_exists(conn, "market_config"):
+        return
+
+    if not _has_column(conn, "market_config", "scoring_variant"):
+        conn.execute("ALTER TABLE market_config ADD COLUMN scoring_variant VARCHAR")
+    if not _has_column(conn, "market_config", "liquidity_threshold"):
+        conn.execute("ALTER TABLE market_config ADD COLUMN liquidity_threshold DOUBLE")
+
+
+def _seed_market_config(conn) -> None:
+    """
+    Upsert 5 markets vào market_config — luôn refresh để pick up thay đổi
+    risk-free rate / benchmark / threshold.
+    """
+    for row in MARKET_CONFIG_SEED:
+        conn.execute(
+            """
+            INSERT INTO market_config
+                (market, benchmark, risk_free_rate, currency,
+                 scoring_variant, liquidity_threshold, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, now())
+            ON CONFLICT (market) DO UPDATE SET
+                benchmark           = excluded.benchmark,
+                risk_free_rate      = excluded.risk_free_rate,
+                currency            = excluded.currency,
+                scoring_variant     = excluded.scoring_variant,
+                liquidity_threshold = excluded.liquidity_threshold,
+                updated_at          = now()
+            """,
+            [
+                row["market"],
+                row["benchmark"],
+                row["risk_free_rate"],
+                row["currency"],
+                row["scoring_variant"],
+                row["liquidity_threshold"],
+            ],
+        )
+
+
+def _table_exists(conn, table_name: str) -> bool:
+    row = conn.execute(
+        """
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'main' AND table_name = ?
+        """,
+        [table_name],
+    ).fetchone()
+    return row is not None
+
+
+def _has_column(conn, table_name: str, column_name: str) -> bool:
+    if not _table_exists(conn, table_name):
+        return False
+    row = conn.execute(
+        """
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'main'
+          AND table_name = ?
+          AND column_name = ?
+        """,
+        [table_name, column_name],
+    ).fetchone()
+    return row is not None
 
 
 def _print_summary(conn) -> None:

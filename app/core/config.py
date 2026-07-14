@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     top_n_signals: int = Field(10)
     swing_weight: float = Field(0.40)
     position_weight: float = Field(0.60)
+    hurst_lookback_days: int = Field(252)
+    hurst_min_data_points: int = Field(252)
     enable_llm_explanations: bool = Field(True)
     enable_telegram: bool = Field(True)
 

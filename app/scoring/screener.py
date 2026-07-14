@@ -1,15 +1,19 @@
 """
 Screener — lọc và xếp hạng universe sau khi scoring xong.
 
-Flow:
+Flow v2:
+    run_scoring.py applies hard filters → ghi composite=0/AVOID khi filter fail.
+    Screener chỉ cần đọc signal_daily và slice top N theo composite_score.
+
     run_scoring.py  →  signal_daily  →  screener.py  →  ScreenResult
                                                               ↓
                                                       morning_report.py
 
 Screener làm 3 việc:
-    1. Filter: bỏ mã thanh khoản thấp, rs_rank kém, signal cũ
-    2. Rank: sắp xếp theo composite_score DESC trong từng nhóm BUY/WATCH
-    3. Slice: trả về top N cho mỗi nhóm
+    1. Filter (optional): rs_rank_6m kém, ngày cũ. Hard filter đã apply ở
+       upstream rồi.
+    2. Rank: sắp xếp theo composite_score DESC trong từng nhóm BUY/WATCH.
+    3. Slice: trả về top N cho mỗi nhóm.
 """
 from __future__ import annotations
 
@@ -52,7 +56,7 @@ def screen(
     signal_date: date | None = None,
     min_avg_volume: int | None = None,
     volume_lookback_days: int = 20,
-    max_rs_rank: int | None = None,
+    min_rs_rank_6m: int | None = None,
     top_n: int = 10,
 ) -> ScreenResult:
     """
@@ -65,8 +69,9 @@ def screen(
         min_avg_volume: volume trung bình 20 phiên tối thiểu (unit: shares)
                         None = không filter theo volume
         volume_lookback_days: số phiên để tính avg volume (mặc định 20)
-        max_rs_rank: chỉ lấy mã có rs_rank <= max_rs_rank (1 = mạnh nhất)
-                     None = không filter theo rs_rank
+        min_rs_rank_6m: chỉ lấy mã có rs_rank_6m >= min_rs_rank_6m
+                        (rs_rank_6m là percentile 0-100, 100 = mạnh nhất).
+                        None = không filter theo rs rank.
         top_n: số mã tối đa mỗi nhóm BUY / WATCH
 
     Returns:
@@ -90,7 +95,7 @@ def screen(
         "signal_date": str(effective_date),
         "market": market,
         "min_avg_volume": min_avg_volume,
-        "max_rs_rank": max_rs_rank,
+        "min_rs_rank_6m": min_rs_rank_6m,
         "top_n": top_n,
     }
 
@@ -109,8 +114,24 @@ def screen(
             conn, base_df, effective_date, min_avg_volume, volume_lookback_days
         )
 
-    if max_rs_rank is not None:
-        base_df = _apply_rs_rank_filter(conn, base_df, effective_date, max_rs_rank)
+    if min_rs_rank_6m is not None:
+        base_df = _apply_rs_rank_filter(conn, base_df, effective_date, min_rs_rank_6m)
+
+    # Đếm filter pass/fail từ score_components để telemetry
+    filter_failures: dict[str, int] = {}
+    filter_passed_count = 0
+    if "score_components" in base_df.columns:
+        for components in base_df["score_components"]:
+            if not isinstance(components, dict):
+                continue
+            if components.get("filters_passed"):
+                filter_passed_count += 1
+            else:
+                for failure in components.get("filter_failures", []):
+                    filter_failures[failure] = filter_failures.get(failure, 0) + 1
+
+    filters["filter_passed_count"] = filter_passed_count
+    filters["filter_failures"] = filter_failures
 
     buy_df = (
         base_df[base_df["composite_score"] >= SCORE_BUY]
@@ -178,7 +199,7 @@ def _fetch_signals(
             s.swing_score,
             s.position_score,
             s.recommendation,
-            s.breakdown,
+            s.score_components,
             s.llm_explanation
         FROM signal_daily s
         JOIN symbol sym ON s.ticker = sym.ticker
@@ -192,8 +213,8 @@ def _fetch_signals(
 
     df = conn.execute(query, params).df()
 
-    if not df.empty and "breakdown" in df.columns:
-        df["breakdown"] = df["breakdown"].apply(
+    if not df.empty and "score_components" in df.columns:
+        df["score_components"] = df["score_components"].apply(
             lambda v: json.loads(v) if isinstance(v, str) and v else {}
         )
 
@@ -241,11 +262,14 @@ def _apply_rs_rank_filter(
     conn: duckdb.DuckDBPyConnection,
     df: pd.DataFrame,
     signal_date: date,
-    max_rs_rank: int,
+    min_rs_rank_6m: int,
 ) -> pd.DataFrame:
     """
-    Lọc mã theo rs_rank trong indicator_daily.
-    Chỉ giữ mã có rs_rank <= max_rs_rank (rs_rank = 1 là mạnh nhất).
+    Lọc mã theo rs_rank_6m trong indicator_daily.
+
+    v2: rs_rank_6m là percentile 0-100 (100 = mạnh nhất). Giữ mã có
+    rs_rank_6m >= min_rs_rank_6m. NULL rank được giữ lại để không loại nhầm
+    mã có data ngắn.
     """
     tickers = df["ticker"].tolist()
     if not tickers:
@@ -253,16 +277,18 @@ def _apply_rs_rank_filter(
 
     placeholders = ", ".join("?" * len(tickers))
     rank_df = conn.execute(f"""
-        SELECT ticker, rs_rank
+        SELECT ticker, rs_rank_6m
         FROM indicator_daily
         WHERE ticker IN ({placeholders})
           AND calc_date = ?
-          AND rs_rank IS NOT NULL
+          AND rs_rank_6m IS NOT NULL
     """, [*tickers, str(signal_date)]).df()
 
     if rank_df.empty:
         return df
 
     df = df.merge(rank_df, on="ticker", how="left")
-    df = df[df["rs_rank"].isna() | (df["rs_rank"] <= max_rs_rank)].drop(columns=["rs_rank"])
+    df = df[df["rs_rank_6m"].isna() | (df["rs_rank_6m"] >= min_rs_rank_6m)].drop(
+        columns=["rs_rank_6m"]
+    )
     return df.reset_index(drop=True)

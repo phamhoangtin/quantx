@@ -1,11 +1,16 @@
 """
-Repository cho bảng signal_daily.
+Repository cho bảng signal_daily v2.
+
+Thay đổi vs v1:
+    - Cột `breakdown` → đổi tên `score_components` (kèm thông tin filter + hurst).
+    - SignalRow.score_components là dict; serialize sang JSON khi insert.
 """
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 import duckdb
 import pandas as pd
@@ -20,7 +25,7 @@ class SignalRow:
     position_score: float
     composite_score: float
     recommendation: str             # BUY | WATCH | AVOID
-    breakdown: dict = field(default_factory=dict)
+    score_components: dict[str, Any] = field(default_factory=dict)
     llm_explanation: str | None = None
 
 
@@ -32,6 +37,8 @@ class SignalRepository:
     # ── Write ─────────────────────────────────────────────────
 
     def upsert(self, signal: SignalRow) -> None:
+        components_json = json.dumps(signal.score_components, default=_json_default)
+
         existing = self._conn.execute(
             "SELECT id FROM signal_daily WHERE ticker = ? AND signal_date = ?",
             [signal.ticker, str(signal.signal_date)],
@@ -40,16 +47,16 @@ class SignalRepository:
         if existing:
             self._conn.execute("""
                 UPDATE signal_daily SET
-                    swing_score     = ?,
-                    position_score  = ?,
-                    composite_score = ?,
-                    recommendation  = ?,
-                    breakdown       = ?,
-                    llm_explanation = ?
+                    swing_score      = ?,
+                    position_score   = ?,
+                    composite_score  = ?,
+                    recommendation   = ?,
+                    score_components = ?,
+                    llm_explanation  = ?
                 WHERE ticker = ? AND signal_date = ?
             """, [
                 signal.swing_score, signal.position_score, signal.composite_score,
-                signal.recommendation, json.dumps(signal.breakdown),
+                signal.recommendation, components_json,
                 signal.llm_explanation,
                 signal.ticker, str(signal.signal_date),
             ])
@@ -59,12 +66,12 @@ class SignalRepository:
                 INSERT INTO signal_daily
                     (id, ticker, signal_date, market,
                      swing_score, position_score, composite_score,
-                     recommendation, breakdown, llm_explanation)
+                     recommendation, score_components, llm_explanation)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [
                 row_id, signal.ticker, str(signal.signal_date), signal.market,
                 signal.swing_score, signal.position_score, signal.composite_score,
-                signal.recommendation, json.dumps(signal.breakdown),
+                signal.recommendation, components_json,
                 signal.llm_explanation,
             ])
 
@@ -73,6 +80,32 @@ class SignalRepository:
             "UPDATE signal_daily SET llm_explanation = ? "
             "WHERE ticker = ? AND signal_date = ?",
             [text, ticker, str(signal_date)],
+        )
+
+    def update_hurst(
+        self,
+        ticker: str,
+        signal_date: date,
+        hurst_payload: dict[str, Any],
+    ) -> None:
+        """
+        Cập nhật score_components.hurst cho row hiện tại.
+        Read-modify-write vì DuckDB không có json_set.
+        """
+        row = self._conn.execute(
+            "SELECT score_components FROM signal_daily "
+            "WHERE ticker = ? AND signal_date = ?",
+            [ticker, str(signal_date)],
+        ).fetchone()
+        if not row:
+            return
+
+        components = json.loads(row[0]) if row[0] else {}
+        components["hurst"] = hurst_payload
+        self._conn.execute(
+            "UPDATE signal_daily SET score_components = ? "
+            "WHERE ticker = ? AND signal_date = ?",
+            [json.dumps(components, default=_json_default), ticker, str(signal_date)],
         )
 
     # ── Read ──────────────────────────────────────────────────
@@ -87,7 +120,7 @@ class SignalRepository:
         query = """
             SELECT s.ticker, sym.name, sym.market,
                    s.composite_score, s.swing_score, s.position_score,
-                   s.recommendation, s.llm_explanation, s.breakdown
+                   s.recommendation, s.llm_explanation, s.score_components
             FROM signal_daily s
             JOIN symbol sym ON s.ticker = sym.ticker
             WHERE s.signal_date = ?
@@ -117,7 +150,7 @@ class SignalRepository:
         row = self._conn.execute("""
             SELECT ticker, signal_date, market,
                    swing_score, position_score, composite_score,
-                   recommendation, breakdown, llm_explanation
+                   recommendation, score_components, llm_explanation
             FROM signal_daily
             WHERE ticker = ?
             ORDER BY signal_date DESC LIMIT 1
@@ -130,7 +163,7 @@ class SignalRepository:
             "ticker": row[0], "signal_date": row[1], "market": row[2],
             "swing_score": row[3], "position_score": row[4],
             "composite_score": row[5], "recommendation": row[6],
-            "breakdown": json.loads(row[7]) if row[7] else {},
+            "score_components": json.loads(row[7]) if row[7] else {},
             "llm_explanation": row[8],
         }
 
@@ -140,3 +173,20 @@ class SignalRepository:
         return self._conn.execute(
             "SELECT COALESCE(MAX(id), 0) + 1 FROM signal_daily"
         ).fetchone()[0]
+
+
+def _json_default(value: Any) -> Any:
+    """Make numpy/pandas/datetime types JSON-serializable."""
+    import numpy as np
+
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (np.floating,)):
+        return float(value) if not pd.isna(value) else None
+    if isinstance(value, (np.bool_,)):
+        return bool(value)
+    if isinstance(value, pd.Timestamp):
+        return value.isoformat()
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")

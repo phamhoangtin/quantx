@@ -99,7 +99,7 @@ def run(
             logger.info(
                 f"[indicators] updating rs_rank for {market}: {affected_start} -> {affected_end}"
             )
-            indicator_repo.update_rs_rank(market, start=affected_start, end=affected_end)
+            indicator_repo.update_rs_ranks(market, start=affected_start, end=affected_end)
 
     logger.info("=" * 60)
     logger.info(

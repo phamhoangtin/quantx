@@ -15,8 +15,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
 def main() -> None:
-    # Load .env nếu có
-    env_path = ".venv_quantx"
+    # Load .env (file env thực ở root, không phải dir .venv_quantx)
+    env_path = ".env"
     if os.path.exists(env_path):
         from dotenv import load_dotenv
         load_dotenv(env_path)
@@ -30,9 +30,7 @@ def main() -> None:
 
     print(f"\nInitialising: {db_path}")
     conn = duckdb.connect(db_path)
-    from app.storage.schema import SCHEMA_SQL
-    conn.execute(SCHEMA_SQL)
-    print("Schema initialised")
+    init_schema(conn)
     conn.close()
 
     size_mb = os.path.getsize(db_path) / 1024 / 1024

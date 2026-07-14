@@ -36,24 +36,48 @@ MARKET_RISK_FREE_RATES: dict[str, float] = {
 
 # pandas-ta indicator params
 INDICATOR_PARAMS: dict[str, int | float] = {
+    # Trend
     "ema_fast": 20,
     "ema_medium": 50,
     "ema_slow": 200,
+    "sma_medium": 50,
+    "sma_slow": 200,
+    "adx_period": 14,
+    # Momentum
     "rsi_period": 14,
     "macd_fast": 12,
     "macd_slow": 26,
     "macd_signal": 9,
     "stoch_k": 14,
     "stoch_d": 3,
+    "stoch_oversold_lookback": 3,   # min(stoch_k_last_3d) < 20 cho event flag
+    "stoch_oversold_threshold": 20,
+    "cci_period": 20,
+    # Volatility
     "bb_period": 20,
     "bb_std": 2.0,
     "atr_period": 14,
-    "adx_period": 14,
-    "cci_period": 20,
+    "vol_short_window": 20,
+    "vol_long_window": 60,
+    "trading_days_per_year": 252,
+    # Volume
     "mfi_period": 14,
-    "rs_period": 126,   # ~6 months trading days
-    "williams_r_period": 14,
-    "obv_signal": 10,
+    "vwap_window": 20,
+    "vol_avg_short": 20,
+    "vol_avg_long": 60,
+    # Returns / RS
+    "return_1w": 5,
+    "return_1m": 21,
+    "return_3m": 63,
+    "return_6m": 126,
+    "return_1y": 252,
+    "rs_short_period": 63,    # 3m
+    "rs_long_period": 126,    # 6m
+    # Risk
+    "rolling_high_low_window": 252,    # 52w
+    "abnormal_return_threshold": 0.10,  # |return_1d| > 10% → flag
+    "abnormal_volume_multiplier": 5.0,  # volume > 5x avg_volume_20d
+    "max_gap_pct": 0.20,                # |gap| > 20% → data_quality_flag
 }
 
 # Scoring thresholds

@@ -18,6 +18,7 @@ def calc_dividend_filter(
     if dividend_df is None or dividend_df.empty:
         df["dividend_yield"] = 0.0
         df["yield_vs_rfr"] = (0.0 - risk_free_rate * 100)
+        df["yield_above_rfr_flag"] = df["yield_vs_rfr"] > 0
         return df
 
     dividend_events = dividend_df.copy()
@@ -48,5 +49,6 @@ def calc_dividend_filter(
     ttm_dividend = cumulative_now - cumulative_before_window
     df["dividend_yield"] = ((ttm_dividend / close) * 100).fillna(0.0).round(4)
     df["yield_vs_rfr"] = (df["dividend_yield"] - risk_free_rate * 100).round(4)
+    df["yield_above_rfr_flag"] = df["yield_vs_rfr"] > 0
 
     return df
