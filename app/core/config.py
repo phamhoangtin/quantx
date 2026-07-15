@@ -31,5 +31,10 @@ class Settings(BaseSettings):
     enable_llm_explanations: bool = Field(True)
     enable_telegram: bool = Field(True)
 
+    # Backtest / OOS validation (csv strings parse ở harness để giữ pydantic đơn giản)
+    backtest_initial_capital: float = Field(100_000_000)   # VND
+    backtest_commission_bps: str = Field("0,35")            # 0 = edge thuần; 35 = round-trip VN
+    backtest_holding_periods: str = Field("10,21,46")       # phiên: 2 tuần / 1 tháng / holdout
+
 
 settings = Settings()

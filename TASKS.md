@@ -7,28 +7,28 @@
 
 ## Current state
 
-- **Phase**: 2.0 ✅ (code refactor xong) → 2.1 (runtime full + fix unit issue trước)
-- **Last session**: 2026-05-08
-- **Đang làm**: Phase 2.0 schema + features + scoring refactor đã xong, smoke-test trên 6 VN tickers OK. Phát hiện 2 issue cần fix trước khi chạy full Phase 2.1:
-  1. **VN price unit mismatch** — vnstock trả close ở đơn vị "thousand-VND" (FPT close=73 nghĩa là 73,000 VND). Nhưng `liquidity_threshold` đang seed = 2,000,000,000 (đơn vị VND đầy đủ) → mọi mã VN fail filter `liquidity_below_threshold`. Cần đổi seed VN từ `2_000_000_000` → `2_000_000` (interpret avg_value_20d theo "thousand-VND" units), HOẶC normalize price ở ingestion. **Decide trước khi seed lại**.
-  2. **VNINDEX không có trong `price_daily`** — RS scores cho VN đang ở degraded mode (rs_score = stock_return, không trừ benchmark). Cần backfill VNINDEX (vnstock hỗ trợ symbol='VNINDEX').
+- **Phase**: 2.1 ✅ (full pipeline VN chạy + freeze signals) → 2.6 (OOS A/B validation, đang chạy)
+- **Last session**: 2026-07-15
+- **Đang làm**: Đã gỡ 2 blocker Phase 2.1, chạy full pipeline VN, freeze signals @2026-05-07, và build hạ tầng backtesting vectorbt cho OOS A/B validation. Đang sync forward data để chấm điểm.
 
-### DB snapshot (2026-05-08, sau Phase 2.0 migration)
+**Phase 2.1 — full pipeline VN (DONE):**
+- `calc_indicators.py --market VN` full: 1,480 mã processed, 28 errors (delisted/thiếu data), **3.39M indicator rows, 880 mã có row @2026-05-07**.
+- `run_scoring.py --market VN --date 2026-05-07` (PINNED, freeze): **880 chấm → 854 AVOID, 26 WATCH, 0 BUY**. 0 BUY là kết quả thật (ngưỡng composite≥70 không mã nào đạt sau giai đoạn VNINDEX tăng mạnh). Filter failures: liquidity 632, ann_vol>80% 137, severe_downtrend 123, drawdown 44.
+
+**2 blocker đã gỡ (session này):**
+  1. ✅ **VN price unit** — seed VN `liquidity_threshold` `2_000_000_000` → `2_000_000` (nghìn-VND) trong `MARKET_CONFIG_SEED` ([app/storage/schema.py](app/storage/schema.py)).
+  2. ✅ **VNINDEX backfill** — symbol + 4,528 rows self-benchmark; RS thoát degraded mode (`rs_score_6m = return_6m − benchmark_return_6m`).
+
+### DB snapshot (2026-07-15, sau Phase 2.1 full run)
 
 | Bảng | Rows | Note |
 |---|---|---|
-| `symbol` | 1,540 | VN HOSE + HNX + UPCOM (chưa có VNINDEX) |
-| `price_daily` | **3,390,423** | 2009-01-16 → 2026-05-07 |
-| `indicator_daily` | 11,706 | **Schema v2 (62 cột)** — 6 VN ticker test (FPT/AAA/AAH/AAM/AAS/A32) |
-| `signal_daily` | 5 | **Schema v2 (`score_components` JSON)** — toàn AVOID do liquidity unit issue |
-| `indicator_hurst` | — | Bảng v2 đã tạo, chưa compute (Phase 2.5) |
-| `market_config` | 5 | **Đã re-seed v2** với `scoring_variant` + `liquidity_threshold`: VN=income/2B; US/HK/SG/JP=growth |
-| `ingestion_log` | ~3,124 | Audit trail |
-
-Coverage `price_daily` per ticker (last_date):
-- 895 ticker tới 2026-05-07 (chuẩn)
-- ~600 ticker trễ 1–10 phiên (UPCOM thanh khoản thấp)
-- 2 ticker fail: `EGL`, `UTT` (likely delisted)
+| `symbol` | 1,541 | VN + VNINDEX |
+| `price_daily` | ~3.39M | 2008 → 2026-05-07 (forward sync 05-08→07-14 đang chạy) |
+| `indicator_daily` | **~3.39M** | **Schema v2 (62 cột)** — 1,511 mã, 880 có row @2026-05-07 |
+| `signal_daily` | **880** | **Freeze @2026-05-07**: 854 AVOID, 26 WATCH, 0 BUY |
+| `backtest_run` | 0 → (đang chạy) | Kết quả A/B validation sẽ persist vào đây |
+| `market_config` | 5 | VN threshold = 2,000,000 (nghìn-VND) |
 
 ---
 
@@ -144,8 +144,8 @@ Coverage `price_daily` per ticker (last_date):
 > 1. Decide VN price unit convention (xem Current state issue 1) — fix seed `liquidity_threshold` cho VN.
 > 2. Backfill VNINDEX vào `price_daily` để RS scores không degraded.
 
-- [ ] **Fix VN unit issue**: chọn 1 trong 2 hướng — (a) đổi seed VN từ `2_000_000_000` → `2_000_000` ở `MARKET_CONFIG_SEED` trong `app/storage/schema.py` và document convention "thousand-VND" cho avg_value VN, hoặc (b) normalize price ở `VnstockProvider` (multiply ×1000) để mọi đơn vị thành VND đầy đủ. Recommend (a) vì localized.
-- [ ] **Backfill VNINDEX** vào `price_daily` (vnstock hỗ trợ `Quote(symbol='VNINDEX')`). Add `VNINDEX` vào `symbol` table với `market='VN'`, `benchmark` để self-reference.
+- [x] **Fix VN unit issue** — chọn hướng (a): seed VN `liquidity_threshold` = `2_000_000` (nghìn-VND), document convention trong `MARKET_CONFIG_SEED`. Re-seed DB xong, verify filter đúng.
+- [x] **Backfill VNINDEX** — 4,528 rows (2008→2026-05-07) + symbol self-benchmark. RS thoát degraded mode (verified 6 mã).
 - [ ] Chạy `calc_indicators.py` full cho 1,538 VN ticker (sau khi schema v2 ready)
 - [ ] Chạy `run_scoring.py` full → expect ~1,538 signals/ngày, breakdown JSON đầy đủ
 - [ ] Verify `screener.py` trả ra top BUY/WATCH list hợp lý — filter pass/fail count phải có log
@@ -247,10 +247,47 @@ Coverage `price_daily` per ticker (last_date):
 
 ---
 
-### Backtesting
+### Phase 2.6 — OOS A/B validation (vectorbt) — hạ tầng ĐÃ BUILD (session 2026-07-15)
 
-- [ ] `app/backtesting/engine.py` — vectorbt wrapper
-- [ ] Future: dùng `hurst_repo.get_universe_by_regime()` để pre-filter universe theo regime trước khi backtest
+> Mục tiêu: validate scorer out-of-sample. Signals freeze @2026-05-07, chấm điểm trên holdout
+> 05-08→07-14 (~46-48 phiên). vnstock có forward data (verified). VNINDEX giảm trong holdout
+> (H10 −0.63%, H21 −3.67%) → test tốt xem scorer tránh downside không.
+
+**Thứ tự chạy (freeze TRƯỚC, sync forward SAU — tránh look-ahead):**
+`calc_indicators` → `run_scoring --date 2026-05-07` (freeze) → `sync_prices_vn.py` → `run_validation.py`.
+
+- [x] `scripts/sync_prices_vn.py` — daily sync + resume + look-ahead guard (cảnh báo nếu indicator > freeze date).
+- [x] `app/backtesting/engine.py` — **vectorbt-primary** (`Portfolio.from_orders` equal-weight buy-hold) + fallback pandas. `build_price_matrix` ép Decimal→float. Edge: mã thiếu forward obs bị drop (không ffill thành 0%).
+- [x] `app/backtesting/metrics.py` — `compute_metrics` (Sharpe/Sortino/MaxDD/CAGR) + `forward_return_stats` (mean/median/win-rate/hit-rate cross-sectional).
+- [x] `app/backtesting/report.py` — `build_run_payload` (→ backtest_run) + `build_summary_row`.
+- [x] `app/backtesting/validation.py` — harness 4 arm × 3 horizon (10/21/46) × 2 phí (0/35bps): (a) cohort_vs_bench, (b) buy_vs_avoid, (c) score_decile monotonicity, (d) config_variant in-memory. Pre-flight look-ahead + benchmark-forward guard.
+- [x] `app/storage/repositories/backtest_repo.py` — `BacktestRun` + insert/get.
+- [x] `app/storage/repositories/signal_repo.py::get_cohort` — cohort recommendation-filtered, no limit.
+- [x] `app/core/config.py` — `backtest_initial_capital/commission_bps/holding_periods`.
+- [x] `scripts/run_validation.py` — CLI (`--arms --horizons --commissions --variant-weights --limit --no-persist`).
+- [x] Verify: vbt là engine thật (không fallback), forward-return khớp tuyệt đối (FPT H21=4.15%), harness dry-run OK.
+- [x] Forward sync xong (1538 ok, 3 lỗi delisted, tới 2026-07-14; cohort 878/880 có forward).
+- [x] Chạy full `run_validation.py --market VN --variant-weights 0.5,0.5` → **24 rows persist vào backtest_run**, vbt engine xuyên suốt.
+
+**Kết quả A/B (run 2026-07-15, holdout 05-08→07-14):**
+| arm | H46 mean% | H46 excess vs VNINDEX | Ghi chú |
+|---|---|---|---|
+| (a) cohort_vs_bench (26 WATCH) | −3.71 | +0.51 | Ngắn hạn (H10/H21) TỆ HƠN index (excess −2.06/−0.90); chỉ hoà ở H46 |
+| (b) buy_vs_avoid (842 AVOID) | −2.03 | +2.19 | AVOID basket rơi ÍT hơn VNINDEX — **artifact equal-weight vs cap-weight**, không phải skill |
+| (c) score_decile | — | top−bottom H46 = **−1.97%**, **monotonic=False** | **Composite_score KHÔNG dự báo forward return** trên ngày này |
+| (d) config_variant 0.5/0.5 | −2.73 | +1.50 | Alt cohort 94-98 mã, excess dương H21/H46 nhưng vẫn âm tuyệt đối |
+
+**Diễn giải (QUAN TRỌNG — chưa kết luận được):**
+1. **n=1 as-of date** → không đủ thống kê. Cần chạy nhiều as-of date (rolling) mới đánh giá được scorer.
+2. **0 BUY** → arm (a) chỉ có WATCH (tier yếu nhất); arm (b) không có phía BUY.
+3. **Benchmark chưa công bằng**: cohort equal-weight vs VNINDEX cap-weight → nên thêm baseline "equal-weight toàn universe" để tách skill khỏi weighting artifact.
+4. **Decile bị chi phối bởi liquidity filter** (632 mã composite=0 do fail liquidity) → gradient điểm giữa nhóm pass-filter mới là cái cần xem.
+
+**Next (Phase 2.6b — làm scorer đánh giá được):**
+- [ ] Multi-date validation: loop nhiều as-of date (vd mỗi tháng 2024-2025) → phân phối excess return, không chỉ 1 điểm.
+- [ ] Thêm baseline equal-weight universe (fair benchmark) bên cạnh VNINDEX cap-weight.
+- [ ] Decile chỉ trên nhóm pass hard-filter (loại nhiễu composite=0).
+- [ ] UI `03_backtest.py` đọc backtest_run (equity curve + bảng A/B).
 
 ---
 

@@ -316,7 +316,10 @@ MARKET_CONFIG_SEED: list[dict] = [
         "risk_free_rate": 0.048,
         "currency": "VND",
         "scoring_variant": "income",
-        "liquidity_threshold": 2_000_000_000.0,   # 2 tỷ VND/ngày
+        # avg_value_20d = raw_close × volume. vnstock trả VN close ở đơn vị nghìn-VND
+        # (FPT close=73 ⇔ 73,000 VND) → avg_value_20d cũng ở đơn vị nghìn-VND.
+        # 2 tỷ VND/ngày = 2,000,000,000 VND = 2,000,000 nghìn-VND.
+        "liquidity_threshold": 2_000_000.0,       # 2 tỷ VND/ngày (đơn vị: nghìn-VND)
     },
     {
         "market": "US",

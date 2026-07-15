@@ -9,7 +9,8 @@
       "Bash(python -c \" *)",
       "Bash(.venv_quantx/bin/python -m pip install --upgrade vnstock vnai)",
       "Bash(.venv_quantx/bin/python -c ' *)",
-      "Bash(.venv_quantx/bin/python -c \" *)"
+      "Bash(.venv_quantx/bin/python -c \" *)",
+      "Bash(.venv_quantx/bin/python scripts/calc_indicators.py --market VN --limit 30)"
     ],
     "additionalDirectories": [
       "/Users/tinpham/Documents/QuantX/logs"

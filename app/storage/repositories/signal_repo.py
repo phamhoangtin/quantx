@@ -136,6 +136,42 @@ class SignalRepository:
 
         return self._conn.execute(query, params).df()
 
+    def get_cohort(
+        self,
+        signal_date: date,
+        market: str | None = None,
+        recommendations: list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Toàn bộ cohort cho một signal_date (KHÔNG LIMIT) — dùng cho A/B validation.
+
+        Args:
+            recommendations: lọc theo recommendation (vd ['BUY','WATCH']); None = tất cả.
+
+        Returns:
+            DataFrame cols: ticker, composite_score, swing_score, position_score, recommendation.
+        """
+        query = """
+            SELECT s.ticker, s.composite_score, s.swing_score,
+                   s.position_score, s.recommendation
+            FROM signal_daily s
+            JOIN symbol sym ON s.ticker = sym.ticker
+            WHERE s.signal_date = ?
+        """
+        params: list = [str(signal_date)]
+
+        if market:
+            query += " AND sym.market = ?"
+            params.append(market)
+
+        if recommendations:
+            placeholders = ", ".join("?" for _ in recommendations)
+            query += f" AND s.recommendation IN ({placeholders})"
+            params.extend(recommendations)
+
+        query += " ORDER BY s.composite_score DESC"
+        return self._conn.execute(query, params).df()
+
     def get_history(self, ticker: str, days: int = 30) -> pd.DataFrame:
         return self._conn.execute("""
             SELECT signal_date, composite_score, swing_score,
