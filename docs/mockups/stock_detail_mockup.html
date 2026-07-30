@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockLens — Stock Detail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fafafa; --card:#ffffff; --muted-bg:#f4f4f5;
+  --fg:#18181b; --fg-2:#52525b; --fg-3:#a1a1aa;
+  --border:#e4e4e7; --border-2:#d4d4d8;
+  --pos:#15803d; --pos-bg:#f0fdf4; --pos-br:#bbf7d0;
+  --neg:#b91c1c; --neg-bg:#fef2f2; --neg-br:#fecaca;
+  --warn:#a16207; --warn-bg:#fefce8; --warn-br:#fde68a;
+  --acc:#1d4ed8; --acc-bg:#eff6ff;
+  --r:8px;
+}
+[data-theme="dark"]{
+  --bg:#09090b; --card:#18181b; --muted-bg:#27272a;
+  --fg:#fafafa; --fg-2:#a1a1aa; --fg-3:#71717a;
+  --border:#27272a; --border-2:#3f3f46;
+  --pos:#4ade80; --pos-bg:#08260f; --pos-br:#14532d;
+  --neg:#f87171; --neg-bg:#2a0d0d; --neg-br:#7f1d1d;
+  --warn:#fbbf24; --warn-bg:#291d05; --warn-br:#78350f;
+  --acc:#60a5fa; --acc-bg:#0d1a33;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:900px;margin:0 auto;padding:24px 20px 80px}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:500;letter-spacing:-.01em}
+.brand svg{width:18px;height:18px;color:var(--fg-2)}
+.tools{display:flex;gap:6px}
+.tab{font:inherit;font-size:13px;padding:6px 12px;background:transparent;border:1px solid var(--border);border-radius:var(--r);color:var(--fg-2);cursor:pointer}
+.tab:hover{border-color:var(--border-2);color:var(--fg)}
+.tab[aria-pressed="true"]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.icon-btn{display:grid;place-items:center;width:32px;height:32px;background:transparent;border:1px solid var(--border);border-radius:var(--r);color:var(--fg-2);cursor:pointer}
+.icon-btn:hover{border-color:var(--border-2);color:var(--fg)}
+.icon-btn svg{width:15px;height:15px}
+button:focus-visible,summary:focus-visible,.term:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px 22px}
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.tick{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.sub{font-size:13px;color:var(--fg-2)}
+.px{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.px b{font-size:19px;font-weight:500}
+.verdict{text-align:right;flex-shrink:0}
+.pill{display:inline-block;font-size:11px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid}
+.pill.watch{background:var(--warn-bg);border-color:var(--warn-br);color:var(--warn)}
+.pill.avoid{background:var(--neg-bg);border-color:var(--neg-br);color:var(--neg)}
+.score{font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin-top:8px}
+.score small{font-size:13px;font-weight:400;color:var(--fg-3);letter-spacing:0}
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:20px}
+.stat{background:var(--muted-bg);border-radius:var(--r);padding:11px 13px}
+.stat .k{font-size:12px;color:var(--fg-2)}
+.stat .v{font-size:17px;font-weight:500;margin-top:2px}
+.bar{height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--fg-2)}
+
+.banner{display:flex;align-items:flex-start;gap:10px;border:1px solid;border-radius:var(--r);padding:11px 13px;margin-top:18px;font-size:13px}
+.banner svg{width:16px;height:16px;flex-shrink:0;margin-top:1px}
+.banner.ok{background:var(--pos-bg);border-color:var(--pos-br);color:var(--pos)}
+.banner.bad{background:var(--neg-bg);border-color:var(--neg-br);color:var(--neg)}
+.banner ul{margin:6px 0 0;padding-left:16px}
+.banner li{margin-top:3px}
+
+.sec{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);margin:26px 0 10px}
+.rows{border-top:1px solid var(--border)}
+.row{display:grid;grid-template-columns:20px minmax(0,1fr) auto 44px;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--border)}
+.row svg{width:16px;height:16px}
+.row .name{font-size:14px}
+.row .lane{font-size:11px;color:var(--fg-3);margin-left:6px}
+.row .ev{font-size:12.5px;color:var(--fg-2);text-align:right}
+.row .pt{font-size:13px;text-align:right;font-weight:500}
+.row.pass svg{color:var(--pos)}
+.row.miss{color:var(--fg-2)}
+.row.miss svg{color:var(--fg-3)}
+.row.miss .pt{color:var(--fg-3);font-weight:400}
+.row.fail svg{color:var(--neg)}
+.row.fail .ev{color:var(--neg)}
+.row.fail .pt{color:var(--fg-3);font-weight:400}
+.row.void{opacity:.42}
+.term{border:0;background:none;font:inherit;color:inherit;padding:0;cursor:help;border-bottom:1px dashed var(--border-2)}
+.term:hover{border-bottom-color:var(--fg-2)}
+
+.llm{display:flex;gap:11px;background:var(--muted-bg);border-radius:var(--r);padding:14px;margin-top:18px}
+.llm svg{width:16px;height:16px;color:var(--fg-3);flex-shrink:0;margin-top:2px}
+.llm p{font-size:13.5px;color:var(--fg-2);line-height:1.65}
+.llm .meta{font-size:11px;color:var(--fg-3);margin-top:7px}
+
+.groups{display:grid;gap:6px}
+details{border:1px solid var(--border);border-radius:var(--r);background:var(--card)}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 13px;font-size:13.5px}
+summary::-webkit-details-marker{display:none}
+summary .chev{width:15px;height:15px;color:var(--fg-3);transition:transform .15s}
+details[open] summary .chev{transform:rotate(90deg)}
+summary .peek{margin-left:auto;font-size:12px;color:var(--fg-3)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0 22px;padding:2px 13px 12px}
+.ind{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.ind:last-child,.ind:nth-last-child(2):nth-child(odd){border-bottom:0}
+.ind .val{color:var(--fg);font-weight:500}
+.pctl{font-size:11px;color:var(--fg-3);margin-left:6px}
+
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:11.5px;color:var(--fg-3)}
+
+.pop{position:fixed;z-index:50;width:min(340px,calc(100vw - 32px));background:var(--card);border:1px solid var(--border-2);border-radius:10px;padding:14px 15px;box-shadow:0 8px 28px rgba(0,0,0,.12);display:none}
+[data-theme="dark"] .pop{box-shadow:0 8px 28px rgba(0,0,0,.5)}
+.pop.on{display:block}
+.pop h4{font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:7px}
+.pop h4 span{font-size:11px;color:var(--fg-3);font-weight:400;margin-left:auto}
+.pop p{font-size:12.5px;color:var(--fg-2);line-height:1.6;margin-top:7px}
+.pop .src{font-size:11px;color:var(--fg-3);margin-top:9px;padding-top:8px;border-top:1px solid var(--border)}
+
+@media(max-width:560px){
+  .stats{grid-template-columns:1fr}
+  .row{grid-template-columns:18px minmax(0,1fr) 40px;row-gap:2px}
+  .row .ev{grid-column:2/4;text-align:left}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      StockLens
+    </div>
+    <div class="tools">
+      <button class="tab" aria-pressed="true" data-state="pass">FPT · watch</button>
+      <button class="tab" aria-pressed="false" data-state="filtered">AAH · bị lọc</button>
+      <button class="icon-btn" id="theme" aria-label="Đổi giao diện sáng tối">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+
+    <div class="head">
+      <div>
+        <div class="tick mono" id="f-tick">FPT</div>
+        <div class="sub" id="f-name">CTCP FPT · HOSE · Công nghệ</div>
+        <div class="px">
+          <b class="mono" id="f-px">118.400</b>
+          <span class="mono" id="f-chg" style="font-size:13px;color:var(--pos)">+1,72%</span>
+          <span class="mono" style="font-size:12px;color:var(--fg-3)">2026-07-17</span>
+        </div>
+      </div>
+      <div class="verdict">
+        <span class="pill watch" id="f-pill">Watch</span>
+        <div class="score mono" id="f-score">55<small> /100</small></div>
+        <div class="mono" style="font-size:11.5px;color:var(--fg-3)" id="f-pctl">percentile 88</div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="k">Swing · trọng số 0,40</div>
+        <div class="v mono" id="f-swing">50</div>
+        <div class="bar"><i id="b-swing" style="width:50%"></i></div>
+      </div>
+      <div class="stat">
+        <div class="k">Position · trọng số 0,60</div>
+        <div class="v mono" id="f-pos">58</div>
+        <div class="bar"><i id="b-pos" style="width:58%"></i></div>
+      </div>
+      <div class="stat">
+        <div class="k">Phù hợp với</div>
+        <div class="v" id="f-bucket">Core</div>
+        <div class="k" style="margin-top:5px" id="f-bucket-note">Defensive · scorer lái</div>
+      </div>
+    </div>
+
+    <div class="banner ok" id="f-banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>
+      <div id="f-banner-body">Qua toàn bộ 6 hard filter.</div>
+    </div>
+
+    <div class="sec" id="f-sec">Vì sao 55 điểm</div>
+    <div class="rows" id="rows"></div>
+
+    <div class="llm">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <div>
+        <p id="f-llm">FPT giữ được cấu trúc tăng dài hạn: EMA xếp đúng thứ tự và outperform VNINDEX 6,8% trong 6 tháng. Điểm trừ chính là ADX 18,3 — xu hướng chưa đủ mạnh, giá đang tích luỹ đi ngang. Hurst 0,58 (trending nhẹ, confidence cao) ủng hộ việc mã này đi theo trend thật chứ không phải nhiễu.</p>
+        <div class="meta mono">cached · 2026-07-17 · claude-sonnet</div>
+      </div>
+    </div>
+
+    <div class="sec">Chỉ số chi tiết · 59 cột</div>
+    <div class="groups" id="groups"></div>
+
+    <div class="foot">
+      <span>Percentile so với 1.480 mã VN đang giao dịch</span>
+      <span class="mono" id="f-foot">vol p22 · liq p94 · drawdown p71</span>
+    </div>
+
+  </div>
+</div>
+
+<div class="pop" id="pop" role="dialog" aria-label="Giải thích chỉ báo">
+  <h4><span id="pop-tag">glossary tĩnh</span></h4>
+  <p id="pop-body"></p>
+  <div class="src mono" id="pop-src"></div>
+</div>
+
+<script>
+const ICON = {
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  minus:'<path d="M5 12h14"/>',
+  chev:'<path d="m9 18 6-6-6-6"/>',
+  alert:'<path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>'
+};
+const svg = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>';
+
+const GLOSSARY = {
+  rsi:['RSI (14)','Đo tốc độ và biên độ dao động giá trong 14 phiên, thang 0–100. Dưới 30 thường coi là quá bán, trên 70 là quá mua. StockLens dùng vùng 40–60 làm tín hiệu pullback: mã còn trong xu hướng nhưng vừa nghỉ, không phải bắt đáy.','docs/indicators/rsi_14.md'],
+  macd:['MACD histogram cross','Histogram = MACD line trừ signal line. Cắt từ âm sang dương là EVENT — động lượng vừa đổi chiều ngay phiên này. Khác với việc histogram đang dương (STATE), vốn chỉ nói động lượng đã dương từ trước. StockLens chỉ tính điểm cho EVENT.','docs/indicators/macd_hist_cross.md'],
+  stoch:['Stochastic oversold cross','%K cắt lên %D sau khi đã rơi xuống vùng quá bán (min 3 phiên dưới 20). Bắt thời điểm mã bật lên từ vùng nén. Nếu chưa từng chạm vùng quá bán thì cú cắt lên không mang ý nghĩa đảo chiều.','docs/indicators/stoch_cross.md'],
+  ema20:['EMA 20','Trung bình động luỹ thừa 20 phiên, đại diện xu hướng ngắn hạn. Giá đóng cửa trên EMA20 nghĩa là phe mua đang kiểm soát khung thời gian swing. Tính trên adj_close, không phải close thô.','docs/indicators/ema_20.md'],
+  align:['EMA alignment','EMA20 > EMA50 > EMA200 — ba khung thời gian cùng chỉ một hướng. Đây là điều kiện nền của position score: không có alignment thì mọi tín hiệu ngắn hạn chỉ là nhịp hồi trong downtrend.','docs/indicators/trend_alignment.md'],
+  adx:['ADX (14)','Đo ĐỘ MẠNH của xu hướng, không đo hướng. Dưới 20 = đi ngang, trên 25 = xu hướng rõ, trên 40 = rất mạnh. ADX cao không có nghĩa là tăng — chỉ nghĩa là giá đang chạy có hướng.','docs/indicators/adx_14.md'],
+  rs:['RS score 6 tháng','Return 126 phiên của mã trừ return của VNINDEX cùng kỳ. Dương = dòng tiền ưu tiên mã này hơn thị trường chung. Mã tăng 10% khi index tăng 15% vẫn là yếu thật.','docs/indicators/rs_score_6m.md'],
+  income:['Yield vs risk-free','Dividend yield TTM trừ lãi suất phi rủi ro (VN 4,8%). Dương = cầm cổ phiếu này trả tốt hơn gửi ngân hàng. Chỉ có trong variant income của thị trường VN; US/HK/SG/JP thay bằng risk filter.','docs/indicators/yield_vs_rfr.md'],
+  liq:['avg_value_20d','Giá trị giao dịch bình quân 20 phiên. Là hard filter, không phải thành phần điểm: dưới 2 tỷ/ngày thì lệnh của bạn tự làm trượt giá, mọi tín hiệu kỹ thuật trở nên vô nghĩa.','docs/indicators/avg_value_20d.md'],
+  vol:['Annualized volatility 60d','Độ lệch chuẩn của return 60 phiên, quy năm. Trên 80% bị loại thẳng bằng hard filter. Đây cũng là trục chính của định vị defensive: ưu tiên mã biến động thấp.','docs/indicators/ann_volatility_60d.md']
+};
+
+const DATA = {
+  pass:{
+    tick:'FPT', name:'CTCP FPT · HOSE · Công nghệ', px:'118.400', chg:'+1,72%', chgPos:true,
+    pill:'Watch', pillCls:'watch', score:55, pctl:'percentile 88', swing:50, pos:58,
+    bucket:'Core', bucketNote:'Defensive · scorer lái',
+    banner:{cls:'ok', icon:'check', html:'Qua toàn bộ 6 hard filter.'},
+    sec:'Vì sao 55 điểm',
+    llm:'FPT giữ được cấu trúc tăng dài hạn: EMA xếp đúng thứ tự và outperform VNINDEX 6,8% trong 6 tháng. Điểm trừ chính là ADX 18,3 — xu hướng chưa đủ mạnh, giá đang tích luỹ đi ngang. Hurst 0,58 (trending nhẹ, confidence cao) ủng hộ việc mã này đi theo trend thật chứ không phải nhiễu.',
+    foot:'vol p22 · liq p94 · drawdown p71',
+    rows:[
+      ['pass','RSI pullback','swing','rsi','54,2 ∈ [40–60]','+25'],
+      ['miss','MACD hist cross','swing','macd','không có event phiên này','0'],
+      ['miss','Stoch oversold cross','swing','stoch','min 3 phiên 41,8 · chưa chạm 20','0'],
+      ['pass','Close > EMA20','swing','ema20','118,4 > 115,9','+25'],
+      ['pass','EMA alignment','position','align','115,9 > 111,2 > 104,7','+25'],
+      ['fail','ADX strong','position','adx','18,3 · cần > 25','0'],
+      ['pass','RS positive','position','rs','+6,8% vs VNINDEX','+25'],
+      ['pass','Income','position · income','income','yield 5,1% > rfr 4,8%','+25']
+    ]
+  },
+  filtered:{
+    tick:'AAH', name:'CTCP Hợp Nhất · UPCOM · Vật liệu', px:'4.120', chg:'−3,28%', chgPos:false,
+    pill:'Avoid', pillCls:'avoid', score:0, pctl:'bị lọc trước khi chấm', swing:0, pos:0,
+    bucket:'Không phù hợp', bucketNote:'Không đủ thanh khoản cho cả sleeve',
+    banner:{cls:'bad', icon:'alert', html:'Bị loại bởi 2 hard filter — composite ép về 0, không vào BUY/WATCH.<ul><li>Thanh khoản: <span class="mono">avg_value_20d = 380 triệu</span> · ngưỡng <span class="mono">2 tỷ</span></li><li>Biến động: <span class="mono">ann_vol_60d = 91%</span> · ngưỡng <span class="mono">80%</span></li></ul>'},
+    sec:'Nếu không bị lọc thì mã này chấm thế nào',
+    llm:'AAH bị loại ở tầng hard filter nên không được chấm điểm. Thanh khoản 380 triệu/ngày nghĩa là một lệnh vài trăm triệu đã tự làm trượt giá, và biến động quy năm 91% vượt xa ngưỡng chịu đựng của danh mục defensive. Bảng dưới chỉ để tham khảo cấu trúc kỹ thuật — không dùng để ra quyết định.',
+    foot:'vol p97 · liq p11 · drawdown p93',
+    rows:[
+      ['pass','RSI pullback','swing','rsi','48,6 ∈ [40–60]','+25'],
+      ['pass','MACD hist cross','swing','macd','hist đổi dấu phiên này','+25'],
+      ['miss','Stoch oversold cross','swing','stoch','min 3 phiên 34,1 · chưa chạm 20','0'],
+      ['miss','Close > EMA20','swing','ema20','4,12 < 4,38','0'],
+      ['miss','EMA alignment','position','align','4,38 > 4,51 sai thứ tự','0'],
+      ['fail','ADX strong','position','adx','14,7 · cần > 25','0'],
+      ['fail','RS positive','position','rs','−21,4% vs VNINDEX','0'],
+      ['miss','Income','position · income','income','không chi trả cổ tức','0']
+    ]
+  }
+};
+
+const GROUPS = {
+  pass:[
+    ['Xu hướng',9,'adx 18,3',[['EMA 20','115,9',''],['EMA 50','111,2',''],['EMA 200','104,7',''],['SMA 50','110,8',''],['SMA 200','103,9',''],['ADX 14','18,3','p34'],['EMA20 > EMA50','đúng',''],['EMA50 > EMA200','đúng',''],['Trend alignment','đúng','']]],
+    ['Động lượng',10,'rsi 54,2',[['RSI 14','54,2','p61'],['MACD line','1,42',''],['MACD signal','1,55',''],['MACD hist','−0,13',''],['Hist cross (event)','không',''],['MACD bullish cross','không',''],['Stoch %K','58,3',''],['Stoch %D','54,9',''],['Stoch cross (event)','không',''],['CCI 20','41,7','']]],
+    ['Biến động',10,'vol 31%',[['Bollinger upper','124,6',''],['Bollinger lower','107,2',''],['BB %B','0,64',''],['BB width','0,148',''],['ATR 14','3,21',''],['ATR %','2,71%',''],['Volatility 20d','28,4%',''],['Volatility 60d','31,0%','p22'],['Ann. volatility 20d','29,6%',''],['Realized vol 60d','30,2%','']]],
+    ['Khối lượng',8,'412 tỷ/ngày',[['Volume','2,84M',''],['Avg volume 20d','3,12M',''],['Avg value 20d','412 tỷ','p94'],['Avg value 60d','388 tỷ',''],['Volume ratio 20d','0,91',''],['OBV','1,24B',''],['VWAP 20d','116,8',''],['MFI 14','57,2','']]],
+    ['Sức mạnh tương đối',9,'rs 6m +6,8%',[['Return 1w','+2,1%',''],['Return 1m','+4,4%',''],['Return 3m','+9,7%',''],['Return 6m','+18,3%',''],['Return 1y','+27,5%',''],['RS score 3m','+3,2%',''],['RS score 6m','+6,8%',''],['RS rank 3m','71','p71'],['RS rank 6m','78','p78']]],
+    ['Rủi ro & chất lượng',10,'dd −8,4%',[['52w high','129,5',''],['52w low','88,2',''],['Distance 52w high','−8,6%','p71'],['Distance 52w low','+34,2%',''],['Current drawdown','−8,4%',''],['Max drawdown 1y','−16,2%',''],['Gap flag','không',''],['Abnormal return','không',''],['Abnormal volume','không',''],['Data quality flag','sạch','']]]
+  ],
+  filtered:[
+    ['Xu hướng',9,'adx 14,7',[['EMA 20','4,38',''],['EMA 50','4,51',''],['EMA 200','5,02',''],['SMA 50','4,49',''],['SMA 200','5,11',''],['ADX 14','14,7','p18'],['EMA20 > EMA50','sai',''],['EMA50 > EMA200','sai',''],['Trend alignment','sai','']]],
+    ['Động lượng',10,'rsi 48,6',[['RSI 14','48,6','p44'],['MACD line','−0,08',''],['MACD signal','−0,11',''],['MACD hist','+0,03',''],['Hist cross (event)','có',''],['MACD bullish cross','có',''],['Stoch %K','46,2',''],['Stoch %D','41,8',''],['Stoch cross (event)','không',''],['CCI 20','−18,4','']]],
+    ['Biến động',10,'vol 91%',[['Bollinger upper','5,04',''],['Bollinger lower','3,42',''],['BB %B','0,42',''],['BB width','0,392',''],['ATR 14','0,34',''],['ATR %','8,25%',''],['Volatility 20d','88,1%',''],['Volatility 60d','91,0%','p97'],['Ann. volatility 20d','89,4%',''],['Realized vol 60d','90,3%','']]],
+    ['Khối lượng',8,'380 triệu/ngày',[['Volume','92,4K',''],['Avg volume 20d','88,1K',''],['Avg value 20d','380 triệu','p11'],['Avg value 60d','412 triệu',''],['Volume ratio 20d','1,05',''],['OBV','−4,2M',''],['VWAP 20d','4,41',''],['MFI 14','38,6','']]],
+    ['Sức mạnh tương đối',9,'rs 6m −21,4%',[['Return 1w','−6,2%',''],['Return 1m','−11,4%',''],['Return 3m','−18,8%',''],['Return 6m','−14,1%',''],['Return 1y','−38,6%',''],['RS score 3m','−16,3%',''],['RS score 6m','−21,4%',''],['RS rank 3m','12','p12'],['RS rank 6m','8','p8']]],
+    ['Rủi ro & chất lượng',10,'dd −61%',[['52w high','10,60',''],['52w low','3,88',''],['Distance 52w high','−61,1%','p93'],['Distance 52w low','+6,2%',''],['Current drawdown','−61,1%',''],['Max drawdown 1y','−63,4%',''],['Gap flag','không',''],['Abnormal return','có',''],['Abnormal volume','không',''],['Data quality flag','sạch','']]]
+  ]
+};
+
+function render(state){
+  const d = DATA[state];
+  const $ = id => document.getElementById(id);
+  $('f-tick').textContent = d.tick;
+  $('f-name').textContent = d.name;
+  $('f-px').textContent = d.px;
+  $('f-chg').textContent = d.chg;
+  $('f-chg').style.color = d.chgPos ? 'var(--pos)' : 'var(--neg)';
+  $('f-pill').textContent = d.pill;
+  $('f-pill').className = 'pill ' + d.pillCls;
+  $('f-score').innerHTML = d.score + '<small> /100</small>';
+  $('f-pctl').textContent = d.pctl;
+  $('f-swing').textContent = d.swing;
+  $('f-pos').textContent = d.pos;
+  $('b-swing').style.width = d.swing + '%';
+  $('b-pos').style.width = d.pos + '%';
+  $('f-bucket').textContent = d.bucket;
+  $('f-bucket-note').textContent = d.bucketNote;
+  $('f-banner').className = 'banner ' + d.banner.cls;
+  $('f-banner').innerHTML = svg(d.banner.icon) + '<div>' + d.banner.html + '</div>';
+  $('f-sec').textContent = d.sec;
+  $('f-llm').textContent = d.llm;
+  $('f-foot').textContent = d.foot;
+
+  const dim = state === 'filtered' ? ' void' : '';
+  $('rows').innerHTML = d.rows.map(r =>
+    '<div class="row ' + r[0] + dim + '">' +
+      svg(r[0] === 'pass' ? 'check' : r[0] === 'fail' ? 'x' : 'minus') +
+      '<div class="name"><button class="term" data-term="' + r[3] + '">' + r[1] + '</button><span class="lane">' + r[2] + '</span></div>' +
+      '<div class="ev mono">' + r[4] + '</div>' +
+      '<div class="pt mono">' + r[5] + '</div>' +
+    '</div>'
+  ).join('');
+
+  document.getElementById('groups').innerHTML = GROUPS[state].map(g =>
+    '<details><summary>' + svg('chev').replace('<svg','<svg class="chev"') +
+    '<span>' + g[0] + '</span><span class="peek mono">' + g[1] + ' chỉ số · ' + g[2] + '</span></summary>' +
+    '<div class="grid">' + g[3].map(i =>
+      '<div class="ind"><span style="color:var(--fg-2)">' + i[0] + '</span><span><span class="val mono">' + i[1] + '</span>' +
+      (i[2] ? '<span class="pctl mono">' + i[2] + '</span>' : '') + '</span></div>'
+    ).join('') + '</div></details>'
+  ).join('');
+}
+
+const pop = document.getElementById('pop');
+function showPop(btn){
+  const g = GLOSSARY[btn.dataset.term];
+  if(!g) return;
+  document.querySelector('#pop h4').innerHTML = g[0] + '<span>glossary tĩnh</span>';
+  document.getElementById('pop-body').textContent = g[1];
+  document.getElementById('pop-src').textContent = g[2];
+  pop.classList.add('on');
+  const r = btn.getBoundingClientRect();
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = Math.min(r.left, window.innerWidth - w - 16);
+  let top = r.bottom + 8;
+  if(top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  pop.style.left = Math.max(16, left) + 'px';
+  pop.style.top = top + 'px';
+}
+document.addEventListener('click', e => {
+  const term = e.target.closest('.term');
+  if(term){ showPop(term); return; }
+  if(!e.target.closest('#pop')) pop.classList.remove('on');
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') pop.classList.remove('on'); });
+
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-pressed', String(x === t)));
+  pop.classList.remove('on');
+  render(t.dataset.state);
+}));
+
+document.getElementById('theme').addEventListener('click', () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+});
+if(window.matchMedia('(prefers-color-scheme: dark)').matches)
+  document.documentElement.setAttribute('data-theme','dark');
+
+render('pass');
+</script>
+</body>
+</html>
