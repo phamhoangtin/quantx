@@ -84,6 +84,11 @@ INDICATOR_PARAMS: dict[str, int | float] = {
 SCORE_BUY = 70.0
 SCORE_WATCH = 50.0
 
+# Portfolio core/sleeve — trần vốn sleeve (soft walls, xem AGENTS.md)
+# sleeve_pct = sleeve_MV / total_MV tính live theo giá hiện tại.
+SLEEVE_CAP_WARN = 0.10   # > 10% → cảnh báo (vàng)
+SLEEVE_CAP_HARD = 0.15   # > 15% → cờ đỏ cứng
+
 # Default data sources per market
 MARKET_DEFAULT_SOURCE: dict[str, str] = {
     Market.VN: "vnstock",

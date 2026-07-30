@@ -60,7 +60,7 @@ signal_daily                  swing/position/composite/recommendation/llm_explan
 indicator_hurst               On-demand Hurst — ticker, calc_date, lookback_days, hurst_value, regime, confidence
 market_event                  Memory Tracker — events pin lên price chart
 portfolio_position            danh mục user — +bucket (core|sleeve) cho core-satellite split
-sleeve_capital_ledger         nguồn vốn sleeve (alloc/external_deposit/sleeve_realized_pnl) → tính entitlement
+sleeve_capital_ledger         vốn NGOẠI SINH cấp cho sleeve (alloc/external_deposit) — realized P&L tính on-the-fly
 position_reclassification_log audit đổi bucket (reason bắt buộc — chống né stop)
 backtest_run                  kết quả backtest
 market_config                 benchmark, risk_free_rate, scoring_variant, liquidity_threshold (đã seed 5 markets)
@@ -289,6 +289,8 @@ Schema: [app/core/config.py](app/core/config.py) (pydantic Settings).
 | **Hurst là metadata không phải scoring** | Tránh trùng chức năng với ADX, dùng làm confidence flag cho LLM |
 | **Score components lưu JSON trong signal_daily** | Cho LLM explainer giải thích "tại sao chọn", không cần thêm 8+ cột |
 | **Core/Sleeve split (logic-only)** | Portfolio core-satellite: `core` defensive/quality scorer-driven; `sleeve` swing/discretionary ring-fenced ≤10% (hard 15%). Không sub-account moomoo → mọi tường do phần mềm tính & cảnh báo (xem section "Portfolio — Core/Sleeve"). |
+| **Entitlement check dùng cost basis, cap dùng MV** | Hai cơ chế đo 2 thứ khác nhau. `entitlement_breach = sleeve_cost_basis > entitlement`: MV chứa lãi chưa chốt → sleeve tự tăng giá sẽ bị báo "tiêu quá vốn" oan, dù chưa hề rót thêm đồng nào. Cap thì ngược lại, vẫn dùng MV vì exposure do lãi vẫn là exposure thật. |
+| **`sleeve_realized_pnl` tính on-the-fly, KHÔNG ghi vào ledger** | Realized P&L đã suy ra được từ `portfolio_position` (bucket=sleeve, status=closed). Ghi thêm 1 dòng ledger = **double-source**: user sửa exit_price hoặc reclassify position là 2 nguồn lệch nhau ngay, và không có gì bắt buộc 2 bên khớp. Ledger chỉ giữ vốn **ngoại sinh** user nhập tay (`alloc`, `external_deposit`) — thứ không suy ra được từ đâu khác. DB CHECK còn đúng 2 giá trị. |
 
 ---
 
@@ -305,12 +307,23 @@ vật lý; **mọi ranh giới do phần mềm tính & cảnh báo** (soft walls
 - `sleeve_pct = sleeve_MV / total_MV` tính **live** từ giá hiện tại (không phải giá vốn).
   Cảnh báo khi > 10%, cờ đỏ cứng khi > 15%.
 
+> **Cap và entitlement là 2 cơ chế khác nhau — cố ý dùng 2 mẫu số khác nhau:**
+> **cap** đo *exposure* → dùng **MV** (sleeve phình vì lãi vẫn là exposure thật, vẫn cảnh báo).
+> **entitlement** đo *funding* → dùng **cost basis** (lãi chưa chốt không phải tiền được cấp).
+
 ### 3 bức tường (software-enforced)
 1. **Bucket label gắn lúc entry** — mỗi position có `portfolio_position.bucket ∈ {core, sleeve}` (DEFAULT `core`).
 2. **Asymmetric funding — KHÔNG BAO GIỜ refill sleeve từ core.** Sleeve chỉ được cấp vốn từ:
-   `alloc` (phân bổ ban đầu 1 lần) · `external_deposit` (tiền ngoài) · `sleeve_realized_pnl` (lãi sleeve đã chốt).
-   Ghi vào `sleeve_capital_ledger`; `sleeve_entitlement = SUM(amount)`. Core KHÔNG bao giờ là nguồn
-   (DB CHECK trên `event_type` chặn thẳng giá trị `refill_from_core`).
+   `alloc` (phân bổ ban đầu 1 lần) · `external_deposit` (tiền ngoài) · lãi/lỗ sleeve đã chốt.
+   Core KHÔNG bao giờ là nguồn (DB CHECK trên `event_type` chặn thẳng `refill_from_core`).
+
+   ```text
+   sleeve_entitlement = SUM(sleeve_capital_ledger.amount)          -- vốn ngoại sinh, user nhập
+                      + realized_pnl(position sleeve status='closed')  -- tính on-the-fly
+   ```
+
+   **`sleeve_realized_pnl` KHÔNG còn là event_type trong ledger** (bỏ 2026-07-31, xem
+   decision table). Ledger chỉ giữ 2 loại: `alloc`, `external_deposit`.
 3. **P&L tách 2 dòng** core/sleeve, **không trộn**. Mỗi bucket có đường P&L riêng.
 
 ### Reclassify bucket = sự kiện CÓ LOG, bắt buộc reason
@@ -328,7 +341,8 @@ vật lý; **mọi ranh giới do phần mềm tính & cảnh báo** (soft walls
 ### Portfolio screen spec (service/UI — CHƯA build, chỉ spec)
 - **2 dòng P&L riêng** core vs sleeve (không trộn).
 - **Live cap %**: hiển thị `sleeve_pct` realtime; vàng khi >10%, đỏ khi >15%.
-- **Entitlement check**: cờ đỏ nếu `sleeve_MV > sleeve_entitlement` (sleeve tiêu quá vốn được cấp).
+- **Entitlement check**: cờ đỏ nếu `sleeve_COST_BASIS > sleeve_entitlement` (sleeve deploy quá vốn
+  được cấp). Cost basis = vốn vào các position sleeve **đang mở**. KHÔNG dùng MV ở đây.
 - **Holding-period alarm** cho position sleeve giữ > 40 ngày.
 - **Reclassification log view**: xem lịch sử đổi bucket + reason.
 

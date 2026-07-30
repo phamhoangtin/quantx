@@ -252,18 +252,23 @@ CREATE TABLE IF NOT EXISTS portfolio_position (
 );
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- SLEEVE_CAPITAL_LEDGER — nguồn vốn được phép của sleeve (asymmetric funding).
--- Dùng tính sleeve_entitlement = SUM(amount). Quy tắc: sleeve CHỈ được cấp vốn từ
--- 'alloc' (phân bổ ban đầu 1 lần), 'external_deposit' (tiền ngoài), hoặc
--- 'sleeve_realized_pnl' (lãi/lỗ đã chốt của chính sleeve). TUYỆT ĐỐI KHÔNG refill
--- sleeve từ core — core không bao giờ xuất hiện như nguồn ở đây.
+-- SLEEVE_CAPITAL_LEDGER — nguồn vốn NGOẠI SINH được cấp cho sleeve (asymmetric funding).
+-- Chỉ 2 event_type: 'alloc' (phân bổ ban đầu 1 lần) và 'external_deposit' (tiền ngoài).
+-- TUYỆT ĐỐI KHÔNG refill sleeve từ core — core không bao giờ xuất hiện như nguồn ở đây.
+--
+-- Lãi/lỗ đã chốt của sleeve KHÔNG ghi vào bảng này. Nó được tính on-the-fly từ
+-- `portfolio_position` bucket='sleeve' status='closed' → (exit_price - entry_price)*quantity.
+-- Lý do: ledger là sự thật do user nhập tay, realized P&L là sự thật dẫn xuất từ position.
+-- Ghi cả hai chỗ = double-source, lệch nhau lúc nào không biết (xem AGENTS.md).
+--
+--     sleeve_entitlement = SUM(sleeve_capital_ledger.amount) + realized_pnl(sleeve đã đóng)
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS sleeve_capital_ledger (
     id              BIGINT PRIMARY KEY,
     event_date      DATE NOT NULL,
-    event_type      VARCHAR NOT NULL        -- alloc | external_deposit | sleeve_realized_pnl
-                    CHECK (event_type IN ('alloc', 'external_deposit', 'sleeve_realized_pnl')),
-    amount          DECIMAL(18,2) NOT NULL, -- có thể âm (sleeve_realized_pnl lỗ)
+    event_type      VARCHAR NOT NULL        -- alloc | external_deposit
+                    CHECK (event_type IN ('alloc', 'external_deposit')),
+    amount          DECIMAL(18,2) NOT NULL,
     note            TEXT,
     created_at      TIMESTAMP DEFAULT now()
 );

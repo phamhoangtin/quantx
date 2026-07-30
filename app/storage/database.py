@@ -21,12 +21,15 @@ from app.core.config import settings
 from app.core.logging import logger
 
 
-def get_connection() -> duckdb.DuckDBPyConnection:
+def get_connection(read_only: bool = False) -> duckdb.DuckDBPyConnection:
     """
     Trả về connection mới. Caller chịu trách nhiệm đóng.
     Với DuckDB, mỗi thread nên dùng connection riêng.
+
+    read_only=True cho serving layer (FastAPI) — chỉ đọc, không giữ write-lock
+    nên không chặn sync/indicator script đang chạy nền.
     """
-    return duckdb.connect(settings.duckdb_path)
+    return duckdb.connect(settings.duckdb_path, read_only=read_only)
 
 
 @contextmanager
