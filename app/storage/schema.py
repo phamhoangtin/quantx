@@ -237,6 +237,8 @@ CREATE TABLE IF NOT EXISTS portfolio_position (
     ticker              VARCHAR NOT NULL REFERENCES symbol(ticker),
     market              VARCHAR,
     strategy_type       VARCHAR,            -- swing | position
+    bucket              VARCHAR NOT NULL DEFAULT 'core'   -- core | sleeve (core-satellite split)
+                        CHECK (bucket IN ('core', 'sleeve')),
     entry_date          DATE,
     entry_price         DECIMAL(18,4),
     quantity            INTEGER,
@@ -247,6 +249,37 @@ CREATE TABLE IF NOT EXISTS portfolio_position (
     weight_suggested    DECIMAL(5,4),       -- % danh mục (cho Markowitz sau này)
     status              VARCHAR DEFAULT 'open',  -- open | closed
     notes               TEXT
+);
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- SLEEVE_CAPITAL_LEDGER — nguồn vốn được phép của sleeve (asymmetric funding).
+-- Dùng tính sleeve_entitlement = SUM(amount). Quy tắc: sleeve CHỈ được cấp vốn từ
+-- 'alloc' (phân bổ ban đầu 1 lần), 'external_deposit' (tiền ngoài), hoặc
+-- 'sleeve_realized_pnl' (lãi/lỗ đã chốt của chính sleeve). TUYỆT ĐỐI KHÔNG refill
+-- sleeve từ core — core không bao giờ xuất hiện như nguồn ở đây.
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS sleeve_capital_ledger (
+    id              BIGINT PRIMARY KEY,
+    event_date      DATE NOT NULL,
+    event_type      VARCHAR NOT NULL        -- alloc | external_deposit | sleeve_realized_pnl
+                    CHECK (event_type IN ('alloc', 'external_deposit', 'sleeve_realized_pnl')),
+    amount          DECIMAL(18,2) NOT NULL, -- có thể âm (sleeve_realized_pnl lỗ)
+    note            TEXT,
+    created_at      TIMESTAMP DEFAULT now()
+);
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- POSITION_RECLASSIFICATION_LOG — audit mọi lần đổi bucket của 1 position.
+-- Reclassify là sự kiện CÓ LOG + bắt buộc reason (chống né stop bằng cách đổi nhãn
+-- sleeve → core để "khỏi phải cắt lỗ theo kỷ luật sleeve").
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS position_reclassification_log (
+    id              BIGINT PRIMARY KEY,
+    position_id     BIGINT NOT NULL REFERENCES portfolio_position(id),
+    from_bucket     VARCHAR NOT NULL CHECK (from_bucket IN ('core', 'sleeve')),
+    to_bucket       VARCHAR NOT NULL CHECK (to_bucket IN ('core', 'sleeve')),
+    reason          TEXT NOT NULL,          -- BẮT BUỘC — không cho reclassify không lý do
+    reclassified_at TIMESTAMP DEFAULT now()
 );
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -381,6 +414,7 @@ def init_schema(conn=None) -> None:
     try:
         _migrate_v1_to_v2(conn)
         _alter_market_config(conn)
+        _alter_portfolio_position(conn)
         conn.execute(SCHEMA_SQL)
         _seed_market_config(conn)
         _print_summary(conn)
@@ -419,6 +453,25 @@ def _alter_market_config(conn) -> None:
         conn.execute("ALTER TABLE market_config ADD COLUMN scoring_variant VARCHAR")
     if not _has_column(conn, "market_config", "liquidity_threshold"):
         conn.execute("ALTER TABLE market_config ADD COLUMN liquidity_threshold DOUBLE")
+
+
+def _alter_portfolio_position(conn) -> None:
+    """
+    Add cột `bucket` (core/sleeve) cho portfolio_position nếu chưa có. Backfill row cũ = 'core'.
+
+    CHỈ ALTER — KHÔNG drop-recreate (bảng có thể chứa position thật). CHECK constraint
+    (bucket IN ('core','sleeve')) chỉ áp cho fresh install qua SCHEMA_SQL; với bảng cũ,
+    ràng buộc giá trị do repository layer + DEFAULT đảm nhiệm (DuckDB không add CHECK qua ALTER).
+    """
+    if not _table_exists(conn, "portfolio_position"):
+        return
+    if not _has_column(conn, "portfolio_position", "bucket"):
+        # DuckDB KHÔNG hỗ trợ ADD COLUMN kèm NOT NULL/DEFAULT/CHECK → thêm cột trơn rồi
+        # backfill 'core'. Ràng buộc giá trị do repository layer đảm nhiệm cho bảng đã tồn tại.
+        conn.execute("ALTER TABLE portfolio_position ADD COLUMN bucket VARCHAR")
+        conn.execute(
+            "UPDATE portfolio_position SET bucket = 'core' WHERE bucket IS NULL"
+        )
 
 
 def _seed_market_config(conn) -> None:

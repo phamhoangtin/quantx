@@ -73,12 +73,25 @@ def calc_risk(df: pd.DataFrame) -> pd.DataFrame:
         volume > (avg_volume_20d * abn_volume_multiplier)
     ).where(avg_volume_20d.notna() & (avg_volume_20d > 0), other=pd.NA)
 
+    # Stale / frozen-price guard (P0) — bắt mã sắp đình chỉ trước khi avg_value_20d (MA20,
+    # trễ ~20 phiên) kịp rớt dưới liquidity threshold. Mã kẹt trần/sàn rồi treo có:
+    #   - volume = 0 nhiều phiên gần nhất, HOẶC
+    #   - adj_close đứng im (không đổi) nhiều phiên liên tiếp.
+    # → vol đo được thấp GIẢ, sẽ đánh lừa low-vol factor. Loại qua data_quality_flag.
+    stale_window = 5
+    vol_zero_recent = (volume == 0).rolling(window=stale_window, min_periods=3).sum()
+    flat_close_recent = adj_close.diff().eq(0).rolling(window=stale_window, min_periods=3).sum()
+    stale_price = ((vol_zero_recent >= 3) | (flat_close_recent >= 4)).fillna(False)
+
     # Data quality flag — trigger khi có sign rõ ràng:
     #   1) gap > max_gap (split chưa adjust hoặc data error)
     #   2) abnormal_return AND abnormal_volume cùng ngày (event ngày đó)
+    #   3) stale/frozen price (P0 guard — mã đình chỉ/treo)
     gap_extreme = (df["gap_pct"].abs() > max_gap).fillna(False)
     abnormal_return = df["abnormal_return_flag"].astype("boolean").fillna(False)
     abnormal_volume = df["abnormal_volume_flag"].astype("boolean").fillna(False)
-    df["data_quality_flag"] = (gap_extreme | (abnormal_return & abnormal_volume)).astype("boolean")
+    df["data_quality_flag"] = (
+        gap_extreme | (abnormal_return & abnormal_volume) | stale_price
+    ).astype("boolean")
 
     return df

@@ -49,20 +49,22 @@ LLM **chỉ ở presentation layer**. Signal engine luôn rule-based, determinis
 
 ---
 
-## Database schema (11 bảng) — `app/storage/schema.py`
+## Database schema (13 bảng) — `app/storage/schema.py`
 
 ```text
-symbol              ticker, market, sector, benchmark, active
-price_daily         OHLCV + adj_close                        [UNIQUE ticker+trade_date]
-dividend            ex_date, pay_date, amount
-indicator_daily     ~50 cột: trend/momentum/volatility/volume/returns/RS/risk/quality
-signal_daily        swing/position/composite/recommendation/llm_explanation/score_components(JSON)
-indicator_hurst     On-demand Hurst — ticker, calc_date, lookback_days, hurst_value, regime, confidence
-market_event        Memory Tracker — events pin lên price chart
-portfolio_position  danh mục user
-backtest_run        kết quả backtest
-market_config       benchmark, risk_free_rate, scoring_variant, liquidity_threshold (đã seed 5 markets)
-ingestion_log       audit trail mỗi lần ETL
+symbol                        ticker, market, sector, benchmark, active
+price_daily                   OHLCV + adj_close                        [UNIQUE ticker+trade_date]
+dividend                      ex_date, pay_date, amount
+indicator_daily               ~50 cột: trend/momentum/volatility/volume/returns/RS/risk/quality
+signal_daily                  swing/position/composite/recommendation/llm_explanation/score_components(JSON)
+indicator_hurst               On-demand Hurst — ticker, calc_date, lookback_days, hurst_value, regime, confidence
+market_event                  Memory Tracker — events pin lên price chart
+portfolio_position            danh mục user — +bucket (core|sleeve) cho core-satellite split
+sleeve_capital_ledger         nguồn vốn sleeve (alloc/external_deposit/sleeve_realized_pnl) → tính entitlement
+position_reclassification_log audit đổi bucket (reason bắt buộc — chống né stop)
+backtest_run                  kết quả backtest
+market_config                 benchmark, risk_free_rate, scoring_variant, liquidity_threshold (đã seed 5 markets)
+ingestion_log                 audit trail mỗi lần ETL
 ```
 
 `market_config` đã seed 5 thị trường (VN/US/HK/SG/JP) với benchmark + risk-free rate.
@@ -286,8 +288,51 @@ Schema: [app/core/config.py](app/core/config.py) (pydantic Settings).
 | **Hurst on-demand không bulk compute** | Compute cost cao, chỉ cần cho BUY/WATCH list (~30-50 mã/ngày) |
 | **Hurst là metadata không phải scoring** | Tránh trùng chức năng với ADX, dùng làm confidence flag cho LLM |
 | **Score components lưu JSON trong signal_daily** | Cho LLM explainer giải thích "tại sao chọn", không cần thêm 8+ cột |
+| **Core/Sleeve split (logic-only)** | Portfolio core-satellite: `core` defensive/quality scorer-driven; `sleeve` swing/discretionary ring-fenced ≤10% (hard 15%). Không sub-account moomoo → mọi tường do phần mềm tính & cảnh báo (xem section "Portfolio — Core/Sleeve"). |
 
 ---
+
+## Portfolio — Core/Sleeve split (logic-only)
+
+Danh mục theo cấu trúc **core-satellite**. **KHÔNG dùng sub-account moomoo** → không có tường
+vật lý; **mọi ranh giới do phần mềm tính & cảnh báo** (soft walls, enforced ở service/UI layer).
+
+| Bucket | Bản chất | Nguồn tín hiệu | Trần vốn |
+|---|---|---|---|
+| `core` | Defensive/quality, **scorer-driven** (Phase D: z-score DIST+LOWVOL) | Scorer deterministic | phần còn lại |
+| `sleeve` | Swing/discretionary, ring-fenced | **Discretionary** tới khi Phase E momentum scorer validated | **≤10%** tài khoản, **hard cap 15%** |
+
+- `sleeve_pct = sleeve_MV / total_MV` tính **live** từ giá hiện tại (không phải giá vốn).
+  Cảnh báo khi > 10%, cờ đỏ cứng khi > 15%.
+
+### 3 bức tường (software-enforced)
+1. **Bucket label gắn lúc entry** — mỗi position có `portfolio_position.bucket ∈ {core, sleeve}` (DEFAULT `core`).
+2. **Asymmetric funding — KHÔNG BAO GIỜ refill sleeve từ core.** Sleeve chỉ được cấp vốn từ:
+   `alloc` (phân bổ ban đầu 1 lần) · `external_deposit` (tiền ngoài) · `sleeve_realized_pnl` (lãi sleeve đã chốt).
+   Ghi vào `sleeve_capital_ledger`; `sleeve_entitlement = SUM(amount)`. Core KHÔNG bao giờ là nguồn
+   (DB CHECK trên `event_type` chặn thẳng giá trị `refill_from_core`).
+3. **P&L tách 2 dòng** core/sleeve, **không trộn**. Mỗi bucket có đường P&L riêng.
+
+### Reclassify bucket = sự kiện CÓ LOG, bắt buộc reason
+- Mọi lần đổi bucket ghi vào `position_reclassification_log` (`from_bucket`, `to_bucket`, `reason NOT NULL`).
+- Mục đích: **chống né stop** bằng cách đổi nhãn `sleeve → core` để khỏi phải cắt lỗ theo kỷ luật sleeve.
+  Không cho reclassify không lý do.
+
+### Theo dõi sleeve (KHÔNG chấm bằng defensive scorer)
+- Sleeve **không** đi qua scorer defensive (khác mục tiêu). Track bằng:
+  - **stop-distance** (giá so với `stop_loss`).
+  - **holding-period alarm**: swing kỳ vọng 1–4 tuần → **giữ quá 40 ngày mà chưa thoát = cảnh báo
+    "bag, không phải swing"** (đang ôm lỗ tự huyễn hoặc là swing).
+- Tín hiệu sleeve = **discretionary** cho tới khi **Phase E momentum scorer** được validated (ngoài scope hiện tại).
+
+### Portfolio screen spec (service/UI — CHƯA build, chỉ spec)
+- **2 dòng P&L riêng** core vs sleeve (không trộn).
+- **Live cap %**: hiển thị `sleeve_pct` realtime; vàng khi >10%, đỏ khi >15%.
+- **Entitlement check**: cờ đỏ nếu `sleeve_MV > sleeve_entitlement` (sleeve tiêu quá vốn được cấp).
+- **Holding-period alarm** cho position sleeve giữ > 40 ngày.
+- **Reclassification log view**: xem lịch sử đổi bucket + reason.
+
+> Trạng thái: doc + schema DONE. Service/repo/UI **chưa build** (chờ review schema).
 
 ## Out of scope (KHÔNG build)
 

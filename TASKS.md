@@ -7,28 +7,39 @@
 
 ## Current state
 
-- **Phase**: 2.1 ✅ (full pipeline VN chạy + freeze signals) → 2.6 (OOS A/B validation, đang chạy)
-- **Last session**: 2026-07-15
-- **Đang làm**: Đã gỡ 2 blocker Phase 2.1, chạy full pipeline VN, freeze signals @2026-05-07, và build hạ tầng backtesting vectorbt cho OOS A/B validation. Đang sync forward data để chấm điểm.
+- **Phase**: 2.6 ✅ (OOS A/B validation + scorer research HỘI TỤ) → **Phase D redesign scorer** (chờ chốt định vị) + **Portfolio core/sleeve** (chờ review schema).
+- **Last session**: 2026-07-17
+- **Đang làm**: Xong toàn bộ validation scorer (kết luận: scorer binary cũ yếu; **v2 = z-score DIST+LOWVOL là defensive/quality factor thật, validated 7 năm/4 regime**). Đã build P0 frozen guard + doc+schema core/sleeve. Đang đứng ở 2 cổng quyết định của user.
 
-**Phase 2.1 — full pipeline VN (DONE):**
-- `calc_indicators.py --market VN` full: 1,480 mã processed, 28 errors (delisted/thiếu data), **3.39M indicator rows, 880 mã có row @2026-05-07**.
-- `run_scoring.py --market VN --date 2026-05-07` (PINNED, freeze): **880 chấm → 854 AVOID, 26 WATCH, 0 BUY**. 0 BUY là kết quả thật (ngưỡng composite≥70 không mã nào đạt sau giai đoạn VNINDEX tăng mạnh). Filter failures: liquidity 632, ann_vol>80% 137, severe_downtrend 123, drawdown 44.
+**Kết quả validation (chi tiết đầy đủ 16 phần: [docs/ab_testing_context.md](docs/ab_testing_context.md)):**
+- Scorer binary 4×25 cũ: IC ~0, OOS lật âm — **không dùng được**.
+- **v2 (z DIST + z LOWVOL)**: IC-IR 1.35, qua GATE regime (alpha thật không chỉ beta), tradeable (turnover 35%/th < alpha). **Multi-year 2017-2023: up-alpha −0.29%/th, down +2.69%/th → DEFENSIVE THUẦN**. Product fork: v2 = "giữ vốn, gồng bear" KHÔNG phải "bắt sóng tăng".
+- Scripts research: `analyze_ic.py`, `factor_combine.py`, `regime_ic.py`, `prototype_v2.py`, `survivorship_a2.py`.
 
-**2 blocker đã gỡ (session này):**
-  1. ✅ **VN price unit** — seed VN `liquidity_threshold` `2_000_000_000` → `2_000_000` (nghìn-VND) trong `MARKET_CONFIG_SEED` ([app/storage/schema.py](app/storage/schema.py)).
-  2. ✅ **VNINDEX backfill** — symbol + 4,528 rows self-benchmark; RS thoát degraded mode (`rs_score_6m = return_6m − benchmark_return_6m`).
+**Đã build session này:**
+- ✅ **P0 frozen guard** — fold vào `data_quality_flag` ([app/features/risk.py](app/features/risk.py)): loại mã ≥3/5 phiên volume=0 hoặc ≥4/5 phiên giá đứng. Unit-tested. (Có hiệu lực khi recompute indicator.)
+- ✅ **Core/sleeve doc+schema** — [AGENTS.md](AGENTS.md) section + [schema.py](app/storage/schema.py) (bucket col + `sleeve_capital_ledger` + `position_reclassification_log` + `_alter_portfolio_position`). Verified in-memory. **CHƯA apply lên DB thật** (chờ review). Service/repo/UI CHƯA build.
 
-### DB snapshot (2026-07-15, sau Phase 2.1 full run)
+**⏸ 2 CỔNG QUYẾT ĐỊNH đang chờ user:**
+  1. **Review schema core/sleeve** → mở migration + build repo/service/UI.
+  2. **Chốt định vị sản phẩm** (defensive/quality core — data nghiêng hẳn về đây) → mở Phase D redesign scorer.
+
+**⚠️ SYNC 07-15/16 DỪNG GIỮA CHỪNG (~564/1541, ~292 mã tới 07-16) — RESUME-FRIENDLY:**
+  - Đã kill (SIGTERM) để tiết kiệm thời gian. **Progress ĐÃ LƯU** (DuckDB autocommit per-ticker).
+  - **Chạy lại `python scripts/sync_prices_vn.py --market VN --delay 1.0` sẽ tự resume** từ last_date mỗi mã — chỉ làm nốt ~1,250 mã còn thiếu, KHÔNG sync lại từ đầu, KHÔNG kéo lại lịch sử 2008.
+  - Lý do sync lâu (~50 phút): 1,541 mã × ~2s/call (rate-limit Community 1s + network). Không phụ thuộc số ngày data. → nên để **cron nền** (`scheduler.py`), đừng chờ thủ công.
+
+### DB snapshot (2026-07-17)
 
 | Bảng | Rows | Note |
 |---|---|---|
 | `symbol` | 1,541 | VN + VNINDEX |
-| `price_daily` | ~3.39M | 2008 → 2026-05-07 (forward sync 05-08→07-14 đang chạy) |
-| `indicator_daily` | **~3.39M** | **Schema v2 (62 cột)** — 1,511 mã, 880 có row @2026-05-07 |
-| `signal_daily` | **880** | **Freeze @2026-05-07**: 854 AVOID, 26 WATCH, 0 BUY |
-| `backtest_run` | 0 → (đang chạy) | Kết quả A/B validation sẽ persist vào đây |
+| `price_daily` | ~3.45M | 2008 → 2026-07-16 (forward ~292 mã; phần còn lại 07-14, resume được) |
+| `indicator_daily` | ~3.39M | **FREEZE @2026-05-07** (KHÔNG recompute quá mốc này — giữ cho validation) |
+| `signal_daily` | 880 | Freeze @2026-05-07: 854 AVOID, 26 WATCH, 0 BUY |
+| `backtest_run` | 24 | Kết quả A/B (4 arm × 3 horizon × 2 phí) |
 | `market_config` | 5 | VN threshold = 2,000,000 (nghìn-VND) |
+| `portfolio_position` | — | schema có `bucket` (chờ apply migration) |
 
 ---
 
@@ -244,6 +255,24 @@
 - [ ] `02_stock_detail.py` — chart + indicators + LLM explain + **Hurst on-demand button** (compute nếu chưa có cache)
 - [ ] `03_backtest.py` — vectorbt UI
 - [ ] `04_portfolio.py` — danh mục cá nhân
+
+---
+
+### Portfolio: core/sleeve infra (core-satellite, logic-only)
+
+> Decision locked trong [AGENTS.md](AGENTS.md) section "Portfolio — Core/Sleeve split". Core=defensive scorer-driven;
+> sleeve=swing/discretionary ring-fenced ≤10% (hard 15%). Không sub-account moomoo → soft walls do phần mềm enforce.
+
+- [x] **doc** — AGENTS.md: decision entry + section đầy đủ (3 walls, reclassify-log, holding-period alarm, screen spec).
+- [x] **schema** — `app/storage/schema.py` (ALTER-only, không drop-recreate):
+  - `portfolio_position` ADD COLUMN `bucket` (core|sleeve, DEFAULT core, CHECK fresh-install; backfill core cho row cũ).
+  - NEW `sleeve_capital_ledger` (event_type CHECK chặn `refill_from_core` — asymmetric funding).
+  - NEW `position_reclassification_log` (reason NOT NULL — chống né stop).
+  - `_alter_portfolio_position()` idempotent, wire vào `init_schema`. Verified in-memory (fresh + ALTER + idempotent).
+- [ ] **⏸ CHỜ REVIEW SCHEMA** — chưa chạy migration trên DB thật; chưa build service/repo/UI.
+- [ ] service/repo (sau review): `PortfolioRepository` (bucket-aware), `SleeveCapitalRepository`, entitlement calc,
+  reclassify-with-log, holding-period alarm. Tuân repository pattern, loguru, không query DuckDB trực tiếp.
+- [ ] UI `04_portfolio.py`: 2 dòng P&L riêng, live cap %, entitlement red-flag, holding-period alarm, reclass-log view.
 
 ---
 
