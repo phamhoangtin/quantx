@@ -17461,3 +17461,22 @@ TypeError: '>' not supported between instances of 'float' and 'NoneType'
 2026-07-15 02:36:29 | WARNING  | app.backtesting.validation:192 — [validation] arm b (H=46): BUY rỗng — skip
 2026-07-15 02:36:30 | INFO     | app.backtesting.validation:116 — [validation] persisted 24 rows vào backtest_run
 2026-07-15 02:36:30 | INFO     | __main__:103 — [validation] done: 24 kết quả, persisted=24
+2026-07-15 10:45:18 | INFO     | __main__:128 — [ic] 29 as-of date (hằng tháng) 2024-01-02 → 2026-05-04
+2026-07-15 10:45:18 | INFO     | __main__:129 — [ic] horizons=[10, 21, 46] universe=filtered spacing≈21 phiên
+2026-07-15 11:21:03 | INFO     | __main__:144 — [factor] 29 as-of 2024-01-02→2026-05-04, horizons=[21, 46]
+2026-07-15 11:21:05 | ERROR    | app.storage.database:45 — DB error: Invalid value '8.5' for dtype 'Int32'
+2026-07-15 11:21:25 | INFO     | __main__:144 — [factor] 29 as-of 2024-01-02→2026-05-04, horizons=[21, 46]
+2026-07-15 11:32:46 | INFO     | __main__:109 — [regime] 29 as-of 2024-01-02→2026-05-04 horizons=[21, 46]
+2026-07-15 11:33:18 | INFO     | __main__:109 — [regime] 29 as-of 2024-01-02→2026-05-04 horizons=[21, 46]
+2026-07-15 11:56:28 | INFO     | __main__:96 — [v2] 30 tháng rebalance 2024-01-02→2026-06-01, hold=21p
+2026-07-15 12:05:16 | INFO     | app.providers.vn.vnstock_provider:60 — [vnstock] Community API key đã được đăng ký (60 req/phút)
+2026-07-15 21:06:10 | INFO     | app.providers.vn.vnstock_provider:60 — [vnstock] Community API key đã được đăng ký (60 req/phút)
+2026-07-15 21:06:34 | WARNING  | app.providers.vn.vnstock_provider:96 — [vnstock] KSA fetch failed: RetryError[<Future at 0x11e9839e0 state=finished raised ValueError>]
+2026-07-15 21:06:34 | DEBUG    | __main__:66 — [a2] KSA fetch lỗi: RetryError[<Future at 0x11e9839e0 state=finished raised ValueError>]
+2026-07-15 21:06:39 | WARNING  | app.providers.vn.vnstock_provider:96 — [vnstock] DVD fetch failed: RetryError[<Future at 0x11e233020 state=finished raised ValueError>]
+2026-07-15 21:06:39 | DEBUG    | __main__:66 — [a2] DVD fetch lỗi: RetryError[<Future at 0x11e233020 state=finished raised ValueError>]
+2026-07-15 21:06:45 | WARNING  | app.providers.vn.vnstock_provider:96 — [vnstock] MTM fetch failed: RetryError[<Future at 0x11e89f200 state=finished raised ValueError>]
+2026-07-15 21:06:45 | DEBUG    | __main__:66 — [a2] MTM fetch lỗi: RetryError[<Future at 0x11e89f200 state=finished raised ValueError>]
+2026-07-15 21:06:55 | WARNING  | app.providers.vn.vnstock_provider:96 — [vnstock] KSS fetch failed: RetryError[<Future at 0x11ebc49e0 state=finished raised ValueError>]
+2026-07-15 21:06:55 | DEBUG    | __main__:66 — [a2] KSS fetch lỗi: RetryError[<Future at 0x11ebc49e0 state=finished raised ValueError>]
+2026-07-15 21:10:42 | INFO     | app.providers.vn.vnstock_provider:60 — [vnstock] Community API key đã được đăng ký (60 req/phút)
