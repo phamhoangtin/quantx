@@ -1,10 +1,15 @@
 import type {
+  BacktestRunsResponse,
   PortfolioResponse,
+  PositionCreateInput,
   StockIndicatorsResponse,
   StockPricesResponse,
   StockSignalResponse,
   StockSummary,
+  SymbolSearchResponse,
   TodaySignalsResponse,
+  WatchlistAddInput,
+  WatchlistResponse,
 } from "./types";
 
 /**
@@ -45,14 +50,34 @@ export async function apiFetch<T>(
   });
 
   if (!res.ok) {
-    throw new ApiError(
-      `${res.status} ${res.statusText} — ${path}`,
-      res.status,
-      path
-    );
+    throw new ApiError(await errorMessage(res, path), res.status, path);
   }
 
   return (await res.json()) as T;
+}
+
+/**
+ * Pull FastAPI's `detail` out of an error response so forms can show the
+ * backend's own Vietnamese message ("Stop loss phải thấp hơn giá vốn") instead
+ * of a bare "422 Unprocessable Entity". Pydantic validation errors put an array
+ * of `{loc, msg}` there rather than a string, so both shapes are handled.
+ */
+async function errorMessage(res: Response, path: string): Promise<string> {
+  const fallback = `${res.status} ${res.statusText} — ${path}`;
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    const detail = body?.detail;
+    if (typeof detail === "string" && detail) return detail;
+    if (Array.isArray(detail)) {
+      const msgs = detail
+        .map((d) => (d as { msg?: string })?.msg)
+        .filter((m): m is string => Boolean(m));
+      if (msgs.length > 0) return msgs.join("; ");
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 /** GET /api/portfolio — positions + bucket + P&L split + cap + entitlement. */
@@ -124,4 +149,84 @@ export function getStockSignal(
     `/stock/${encodeURIComponent(ticker)}/signal${suffix}`,
     init
   );
+}
+
+/** GET /api/symbols — ticker/name search for the switcher. Metadata only, no prices. */
+export function searchSymbols(
+  params?: { q?: string; market?: string; limit?: number },
+  init?: RequestInit
+): Promise<SymbolSearchResponse> {
+  const suffix = toQueryString({
+    q: params?.q,
+    market: params?.market,
+    limit: params?.limit?.toString(),
+  });
+  return apiFetch<SymbolSearchResponse>(`/symbols${suffix}`, init);
+}
+
+/** GET /api/backtest/runs — A/B validation runs (heavy `tickers` list stripped server-side). */
+export function getBacktestRuns(
+  params?: { market?: string; strategy?: string; limit?: number },
+  init?: RequestInit
+): Promise<BacktestRunsResponse> {
+  const suffix = toQueryString({
+    market: params?.market,
+    strategy: params?.strategy,
+    limit: params?.limit?.toString(),
+  });
+  return apiFetch<BacktestRunsResponse>(`/backtest/runs${suffix}`, init);
+}
+
+/** GET /api/watchlist — the user's list + the scorer's BUY/WATCH suggestions (two separate arrays). */
+export function getWatchlist(
+  params?: { market?: string; suggestions?: number },
+  init?: RequestInit
+): Promise<WatchlistResponse> {
+  const suffix = toQueryString({
+    market: params?.market,
+    suggestions: params?.suggestions?.toString(),
+  });
+  return apiFetch<WatchlistResponse>(`/watchlist${suffix}`, init);
+}
+
+/** POST /api/watchlist — add a ticker (idempotent server-side). Returns the whole refreshed view. */
+export function addToWatchlist(
+  payload: WatchlistAddInput,
+  init?: RequestInit
+): Promise<WatchlistResponse> {
+  return apiFetch<WatchlistResponse>("/watchlist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    ...init,
+  });
+}
+
+/** DELETE /api/watchlist/{ticker} — stop watching. Returns the whole refreshed view. */
+export function removeFromWatchlist(
+  ticker: string,
+  init?: RequestInit
+): Promise<WatchlistResponse> {
+  return apiFetch<WatchlistResponse>(
+    `/watchlist/${encodeURIComponent(ticker)}`,
+    { method: "DELETE", ...init }
+  );
+}
+
+/**
+ * POST /api/portfolio/positions — open a position. Money fields are REAL VND
+ * (68000, not 68): the thousand-VND convention lives only in `price_daily`.
+ * Returns the refreshed snapshot so a new sleeve position's cap breach shows
+ * immediately.
+ */
+export function createPosition(
+  payload: PositionCreateInput,
+  init?: RequestInit
+): Promise<PortfolioResponse> {
+  return apiFetch<PortfolioResponse>("/portfolio/positions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    ...init,
+  });
 }

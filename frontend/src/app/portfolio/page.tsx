@@ -11,6 +11,7 @@ import { PnLSplit } from "@/components/stocklens/pnl-split";
 import { CapMeter } from "@/components/stocklens/cap-meter";
 import { EntitlementPanel } from "@/components/stocklens/entitlement-panel";
 import { PositionsTable } from "@/components/stocklens/positions-table";
+import { AddPositionForm } from "@/components/stocklens/add-position-form";
 import type { PortfolioResponse } from "@/lib/api/types";
 
 export default async function PortfolioPage() {
@@ -59,11 +60,13 @@ export default async function PortfolioPage() {
 
         <WarningsBanner warnings={allWarnings} />
 
+        <AddPositionForm />
+
         {positions.length === 0 ? (
           <EmptyState
             icon={Wallet}
-            title="Chưa có position nào"
-            description="Bảng portfolio_position hiện không có dữ liệu. Thêm position (ticker, bucket, entry_date, entry_price, quantity...) vào bảng đó để xem P&L, cap và entitlement ở đây."
+            title="Chưa có vị thế nào"
+            description="Bảng portfolio_position chưa có dòng nào. Bấm “Thêm vị thế” ở trên để mở vị thế đầu tiên — P&L, trần sleeve và entitlement sẽ hiện ngay sau đó."
           />
         ) : (
           <>

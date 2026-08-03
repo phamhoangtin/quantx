@@ -307,9 +307,25 @@ xin lỗi.
 ✅ GET /api/stock/{ticker}/indicators?date=   → indicator_daily 1 row + percentile
 ✅ GET /api/stock/{ticker}/prices?from=&to=   → OHLCV cho chart
 ✅ GET /api/portfolio                         → positions + bucket + P&L split + cap + entitlement
-⬜ GET /api/backtest/runs                     → CHƯA BUILD
-⬜ watchlist, Q&A                             → CHƯA CÓ SPEC ENDPOINT
+✅ POST /api/portfolio/positions              → mở vị thế mới (giá VND THẬT), trả lại snapshot đầy đủ
+✅ GET /api/symbols?q=&market=&limit=         → tìm mã cho ô đổi ticker (metadata, KHÔNG kèm giá)
+✅ GET /api/backtest/runs?market=&strategy=   → run A/B (params đã bóc, bỏ `tickers`)
+✅ GET /api/backtest/runs/{id}                → 1 run đầy đủ + equity_curve
+✅ GET /api/watchlist?market=&suggestions=    → items (user chọn) + suggestions (cohort BUY/WATCH) — HAI mảng riêng
+✅ POST /api/watchlist                        → thêm mã (idempotent theo ticker)
+✅ DELETE /api/watchlist/{ticker}             → bỏ theo dõi
+⬜ Q&A                                        → CHƯA CÓ SPEC ENDPOINT
 ```
+
+**Endpoint GHI dùng connection riêng** (`get_db_write`, read_only=False) chứ không nâng cả
+serving layer lên read-write: DuckDB single-writer, mọi request đọc mà giữ write-lock sẽ chặn
+script sync/indicator chạy nền. Khi script đang giữ lock → 503 kèm thông báo tiếng Việt.
+
+**Tiền trong body POST là VND THẬT** (68000), không phải nghìn-VND (68) — khớp `portfolio_position`
+và `watchlist.target_price`. Convention nghìn-VND chỉ tồn tại trong `price_daily` + `indicator_daily`.
+
+**Validate nằm ở service, không ở route** (`portfolio_service` / `watchlist_service`) để API, script
+CLI và UI dùng chung một luật. FE hiện thẳng `detail` tiếng Việt của backend, không tự chế thông báo.
 
 **Quy ước chung của mọi endpoint có tham số ngày:** thiếu `date`, hoặc `date` không có dữ liệu,
 thì backend **lùi về phiên gần nhất** và trả kèm `as_of` (ngày thực dùng) + `requested_date`

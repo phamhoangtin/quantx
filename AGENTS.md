@@ -49,7 +49,7 @@ LLM **chỉ ở presentation layer**. Signal engine luôn rule-based, determinis
 
 ---
 
-## Database schema (13 bảng) — `app/storage/schema.py`
+## Database schema (14 bảng) — `app/storage/schema.py`
 
 ```text
 symbol                        ticker, market, sector, benchmark, active
@@ -59,6 +59,7 @@ indicator_daily               ~50 cột: trend/momentum/volatility/volume/return
 signal_daily                  swing/position/composite/recommendation/llm_explanation/score_components(JSON)
 indicator_hurst               On-demand Hurst — ticker, calc_date, lookback_days, hurst_value, regime, confidence
 market_event                  Memory Tracker — events pin lên price chart
+watchlist                     mã DO USER chọn theo dõi — ticker (UNIQUE), target_price (VND thật), note
 portfolio_position            danh mục user — +bucket (core|sleeve) cho core-satellite split
 sleeve_capital_ledger         vốn NGOẠI SINH cấp cho sleeve (alloc/external_deposit) — realized P&L tính on-the-fly
 position_reclassification_log audit đổi bucket (reason bắt buộc — chống né stop)

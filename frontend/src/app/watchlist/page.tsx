@@ -1,17 +1,38 @@
-import { Eye } from "lucide-react";
+import { ServerCrash } from "lucide-react";
 
+import { API_BASE_URL, getWatchlist } from "@/lib/api/client";
+import type { WatchlistResponse } from "@/lib/api/types";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import { WatchlistManager } from "@/components/stocklens/watchlist-manager";
 
-export default function WatchlistPage() {
+export default async function WatchlistPage() {
+  let data: WatchlistResponse;
+  try {
+    data = await getWatchlist({ suggestions: 12 });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return (
+      <>
+        <PageHeader title="Theo dõi" subtitle="Danh sách mã đang theo dõi" />
+        <EmptyState
+          icon={ServerCrash}
+          title="Không lấy được danh sách theo dõi"
+          description={`GET ${API_BASE_URL}/watchlist không phản hồi. Kiểm tra backend FastAPI đang chạy (uvicorn app.main:app --port 8000) rồi tải lại trang. Chi tiết: ${message}`}
+        />
+      </>
+    );
+  }
+
   return (
     <>
-      <PageHeader title="Theo dõi" subtitle="Danh sách mã đang theo dõi" />
-      <EmptyState
-        icon={Eye}
-        title="Chưa có endpoint cho watchlist"
-        description="front_end.md §7 chưa liệt kê endpoint watchlist. Cần backend bổ sung (ví dụ GET /api/watchlist) trước khi màn này có dữ liệu thật."
+      <PageHeader
+        title="Theo dõi"
+        subtitle="Danh sách bạn tự chọn — tách khỏi cohort WATCH của scorer"
       />
+      <div className="p-6">
+        <WatchlistManager initial={data} />
+      </div>
     </>
   );
 }

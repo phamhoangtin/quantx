@@ -4671,3 +4671,119 @@
 2026-08-03 16:07:31 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
 2026-08-03 16:07:31 | INFO     | app.services.portfolio_service:341 — [portfolio] 2 positions (core=1, sleeve=1), total_mv=143,200,000, cap=0.5, as_of=2026-08-03, migration_pending=False
 2026-08-03 16:07:51 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:12:59 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:13:23 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:18:41 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:18:56 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:19:22 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:20:01 | INFO     | app.services.portfolio_service:341 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-08-03, migration_pending=False
+2026-08-03 16:20:27 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:20:33 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:20:34 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:23:07 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:23:54 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:24:01 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:24:40 | INFO     | app.services.portfolio_service:341 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-08-03, migration_pending=False
+2026-08-03 16:26:11 | INFO     | app.services.portfolio_service:341 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-08-03, migration_pending=False
+2026-08-03 16:26:15 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:28:48 | INFO     | app.services.portfolio_service:341 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-08-03, migration_pending=False
+2026-08-03 16:30:24 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:30:24 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:30:24 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:34:29 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:29 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:35 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:35 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:39 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:39 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:40 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:40 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:43 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:34:43 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:36:32 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:36:32 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:36:37 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:36:37 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:00 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:00 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:04 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:04 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:15 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:15 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:19 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:19 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:33 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:33 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:37 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:37:37 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:38:02 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:38:02 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:38:39 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:38:39 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:38:50 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:38:50 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:01 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:01 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:06 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:06 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:12 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:12 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:20 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:20 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:21 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:24 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:24 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:35 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:35 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:40 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:40 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:49 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:49 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:52 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:39:52 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:15 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:15 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:19 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:19 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:20 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:20 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:25 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:25 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:28 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:28 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:33 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:33 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:41 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:41 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:44 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:44 | INFO     | app.main:53 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:53 | INFO     | app.main:56 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:53 | INFO     | app.main:56 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:56 | INFO     | app.main:56 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:40:56 | INFO     | app.main:56 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:41:20 | INFO     | app.services.backtest_service:157 — [backtest] 2 run (market=None, strategy=None)
+2026-08-03 16:41:20 | INFO     | app.services.watchlist_service:165 — [watchlist] 0 mã theo dõi, 3 gợi ý (as_of_signal=2026-05-07)
+2026-08-03 16:42:08 | INFO     | app.main:56 — [api] StockLens API ready — duckdb=/private/tmp/claude-501/-Users-tinpham-Documents-QuantX/2777e8e8-8e10-478b-995d-8a0fcb1a5f38/scratchpad/test.duckdb
+2026-08-03 16:42:34 | INFO     | app.services.watchlist_service:255 — [watchlist] + FPT (target=80000.0, note='chờ nhịp chỉnh')
+2026-08-03 16:42:34 | INFO     | app.services.watchlist_service:165 — [watchlist] 1 mã theo dõi, 1 gợi ý (as_of_signal=2026-05-07)
+2026-08-03 16:42:34 | INFO     | app.services.watchlist_service:255 — [watchlist] + FPT (target=None, note='note mới')
+2026-08-03 16:42:34 | INFO     | app.services.watchlist_service:165 — [watchlist] 1 mã theo dõi, 1 gợi ý (as_of_signal=2026-05-07)
+2026-08-03 16:42:34 | INFO     | app.services.watchlist_service:271 — [watchlist] − FPT
+2026-08-03 16:42:34 | INFO     | app.services.watchlist_service:165 — [watchlist] 0 mã theo dõi, 1 gợi ý (as_of_signal=2026-05-07)
+2026-08-03 16:42:50 | INFO     | app.services.watchlist_service:255 — [watchlist] + HPG (target=None, note=None)
+2026-08-03 16:42:50 | INFO     | app.services.watchlist_service:165 — [watchlist] 1 mã theo dõi, 0 gợi ý (as_of_signal=2026-05-07)
+2026-08-03 16:42:51 | INFO     | app.services.watchlist_service:271 — [watchlist] − HPG
+2026-08-03 16:42:51 | INFO     | app.services.watchlist_service:165 — [watchlist] 0 mã theo dõi, 1 gợi ý (as_of_signal=2026-05-07)
+2026-08-03 16:42:51 | INFO     | app.services.portfolio_service:289 — [portfolio] + id=1 FPT bucket=core qty=1000 @ 68,000 (2026-04-01)
+2026-08-03 16:42:51 | INFO     | app.services.portfolio_service:430 — [portfolio] 1 positions (core=1, sleeve=0), total_mv=71,600,000, cap=0.0, as_of=2026-05-07, migration_pending=False
+2026-08-03 16:42:51 | INFO     | app.services.portfolio_service:289 — [portfolio] + id=2 HPG bucket=sleeve qty=2000 @ 25,500 (2026-01-05)
+2026-08-03 16:42:51 | INFO     | app.services.portfolio_service:430 — [portfolio] 2 positions (core=1, sleeve=1), total_mv=122,600,000, cap=0.4159869494290375, as_of=2026-05-07, migration_pending=False
+2026-08-03 16:49:35 | INFO     | app.main:56 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-08-03 16:50:07 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:50:18 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:50:18 | INFO     | app.services.signal_service:92 — [signals] as_of=2026-05-07 market=VN rec=['BUY', 'WATCH'] → 26 signal
+2026-08-03 16:50:18 | INFO     | app.services.watchlist_service:165 — [watchlist] 0 mã theo dõi, 12 gợi ý (as_of_signal=2026-05-07)
+2026-08-03 16:50:18 | INFO     | app.services.backtest_service:157 — [backtest] 24 run (market=None, strategy=None)
+2026-08-03 16:50:18 | INFO     | app.services.portfolio_service:430 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-08-03, migration_pending=False
+2026-08-03 16:50:36 | INFO     | app.services.backtest_service:157 — [backtest] 24 run (market=None, strategy=None)
+2026-08-03 16:50:36 | INFO     | app.services.watchlist_service:165 — [watchlist] 0 mã theo dõi, 12 gợi ý (as_of_signal=2026-05-07)

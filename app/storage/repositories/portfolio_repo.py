@@ -1,18 +1,19 @@
 """
 Repository cho `portfolio_position` + `sleeve_capital_ledger`.
 
-Chỉ ĐỌC (serving layer). Không chứa business logic — mọi phép cộng/tổng nằm ở
-`app/services/portfolio_service.py`.
+Đọc danh mục + mở vị thế mới. Không chứa business logic — mọi phép cộng/tổng và
+mọi validate nằm ở `app/services/portfolio_service.py`.
 
 Lưu ý migration: cột `portfolio_position.bucket` và bảng `sleeve_capital_ledger`
-là phần core/sleeve MỚI thêm vào schema.py nhưng CHƯA apply lên DB thật. Repo này
-detect schema thật (`has_bucket_column()` / `table_exists()`) và degrade an toàn
-thay vì ném lỗi — để Portfolio screen chạy được trước khi migrate.
+thuộc phần core/sleeve. Repo detect schema thật (`has_bucket_column()` /
+`table_exists()`) và degrade an toàn thay vì ném lỗi, để màn Portfolio vẫn chạy
+trên DB chưa migrate.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 import duckdb
 
@@ -116,6 +117,55 @@ class PortfolioRepository:
             )
             for r in rows
         ]
+
+    def insert_position(
+        self,
+        ticker: str,
+        market: str | None,
+        bucket: str,
+        quantity: int,
+        entry_price: float,
+        entry_date: date,
+        strategy_type: str | None = None,
+        stop_loss: float | None = None,
+        target_price: float | None = None,
+        notes: str | None = None,
+    ) -> int:
+        """
+        Mở 1 vị thế mới, trả `id`. Giá nhận vào là **VND thật** (xem AGENTS.md) —
+        repo ghi thẳng, không quy đổi. Việc quy đổi `price_daily` (nghìn-VND) sang
+        VND là của service lúc tính P&L, không phải của bảng này.
+
+        `bucket` chỉ ghi khi DB đã có cột (migration core/sleeve); DB cũ thì bỏ
+        qua để không nổ trên schema chưa migrate.
+        """
+        row_id = self._next_id()
+        has_bucket = self.has_bucket_column()
+
+        columns = [
+            "id", "ticker", "market", "strategy_type", "entry_date", "entry_price",
+            "quantity", "stop_loss", "target_price", "status", "notes",
+        ]
+        values: list[Any] = [
+            row_id, ticker, market, strategy_type, entry_date, entry_price,
+            quantity, stop_loss, target_price, "open", notes,
+        ]
+        if has_bucket:
+            columns.append("bucket")
+            values.append(bucket)
+
+        placeholders = ", ".join("?" for _ in columns)
+        self._conn.execute(
+            f"INSERT INTO portfolio_position ({', '.join(columns)}) "
+            f"VALUES ({placeholders})",
+            values,
+        )
+        return row_id
+
+    def _next_id(self) -> int:
+        return self._conn.execute(
+            "SELECT COALESCE(MAX(id), 0) + 1 FROM portfolio_position"
+        ).fetchone()[0]
 
     def latest_price_date(self) -> date | None:
         """Ngày giá mới nhất trong DB — để FE biết dữ liệu as-of bao giờ."""

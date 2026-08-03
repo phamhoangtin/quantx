@@ -31,8 +31,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" suppressHydrationWarning>
+      {/* suppressHydrationWarning: extension trình duyệt (Grammarly...) chèn
+          data-gr-* vào <body> trước khi React hydrate → mismatch giả. */}
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased`}
+        suppressHydrationWarning
       >
         <ThemeProvider
           attribute="class"

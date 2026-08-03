@@ -215,3 +215,142 @@ export interface StockSignalResponse {
   signal: StockSignalData | null;
   warnings: string[];
 }
+
+/**
+ * Types for `GET /api/symbols` — mirrors `app/api/routes/symbols.py`.
+ * Metadata only: the search endpoint deliberately carries no price or score,
+ * so a keystroke never costs a scan of `price_daily`.
+ */
+export interface SymbolSearchItem {
+  ticker: string;
+  market: string | null;
+  name: string | null;
+  sector: string | null;
+}
+
+export interface SymbolSearchResponse {
+  query: string | null;
+  count: number;
+  symbols: SymbolSearchItem[];
+}
+
+/**
+ * Types for `GET /api/backtest/runs` — mirrors `app/api/routes/backtest.py`.
+ *
+ * `params` is the run's JSON pass-through with the heavy `tickers` list
+ * stripped server-side. It is `Record<string, unknown>` on purpose: the keys
+ * differ per arm (arm c has `decile_table`, arm d has `variant_weights`), and
+ * pretending otherwise would be a lie the type system can't defend.
+ *
+ * `excess_vs_benchmark` is server-computed (`total_return - benchmark_ret`).
+ * Render it; do not recompute it here (front_end.md §0.1).
+ */
+export interface BacktestForwardStats {
+  count: number;
+  mean: number;
+  median: number;
+  std: number;
+  pct_positive: number;
+  hit_rate_vs_bench: number;
+  p25: number;
+  p75: number;
+}
+
+export interface BacktestRun {
+  id: number;
+  run_at: string | null;
+  strategy_name: string | null;
+  market: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  /** Percent already (e.g. -2.6966 = −2.70%), NOT a fraction. */
+  total_return: number | null;
+  cagr: number | null;
+  sharpe_ratio: number | null;
+  sortino_ratio: number | null;
+  max_drawdown: number | null;
+  win_rate: number | null;
+  total_trades: number | null;
+  excess_vs_benchmark: number | null;
+  params: Record<string, unknown>;
+}
+
+export interface BacktestRunsResponse {
+  count: number;
+  latest_run_at: string | null;
+  runs: BacktestRun[];
+  warnings: string[];
+}
+
+/**
+ * Types for `GET /api/watchlist` — mirrors `app/api/routes/watchlist.py`.
+ *
+ * `items` (the user's own list) and `suggestions` (the scorer's BUY/WATCH
+ * cohort) are two separate arrays by design — see `watchlist_service`'s
+ * docstring. Never merge them into one list in a component.
+ *
+ * Money fields are VND already normalised by the serving layer; `target_price`
+ * is what the user typed (real VND). `change_pct` / `distance_to_target_pct`
+ * are fractions (0.0172 = 1.72%), matching `formatPercent`.
+ */
+export interface WatchlistItem {
+  id: number;
+  ticker: string;
+  name: string | null;
+  market: string | null;
+  added_date: string | null;
+  note: string | null;
+  target_price: number | null;
+  close: number | null;
+  prev_close: number | null;
+  change_pct: number | null;
+  price_date: string | null;
+  signal_date: string | null;
+  composite_score: number | null;
+  recommendation: string | null;
+  distance_to_target_pct: number | null;
+}
+
+export interface WatchlistSuggestion {
+  ticker: string;
+  name: string | null;
+  market: string | null;
+  composite_score: number | null;
+  recommendation: string | null;
+  signal_date: string | null;
+  close: number | null;
+  change_pct: number | null;
+}
+
+export interface WatchlistResponse {
+  /** Price as-of and signal as-of differ (signals freeze @2026-05-07) — show both. */
+  as_of_price: string | null;
+  as_of_signal: string | null;
+  count: number;
+  items: WatchlistItem[];
+  suggestions: WatchlistSuggestion[];
+  warnings: string[];
+}
+
+export interface WatchlistAddInput {
+  ticker: string;
+  /** Real VND — the number shown at the broker (68000), never thousand-VND (68). */
+  target_price?: number | null;
+  note?: string | null;
+}
+
+/**
+ * Body for `POST /api/portfolio/positions` — mirrors `PositionCreateIn`.
+ * All money fields are real VND, same convention as `portfolio_position`.
+ */
+export interface PositionCreateInput {
+  ticker: string;
+  quantity: number;
+  entry_price: number;
+  bucket: Bucket;
+  entry_date?: string | null;
+  strategy_type?: string | null;
+  stop_loss?: number | null;
+  target_price?: number | null;
+  notes?: string | null;
+}

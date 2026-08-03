@@ -5,6 +5,33 @@
 
 ---
 
+## Session 2026-08-03 — serving layer + 4 màn frontend
+
+**Migration core/sleeve ĐÃ APPLY trên DB thật** (verify: `portfolio_position.bucket`,
+`sleeve_capital_ledger`, `position_reclassification_log` đều tồn tại). Cổng "chờ review schema"
+ở phần dưới đã được gỡ — mục Current state bên dưới còn ghi "chờ review" là đã cũ.
+
+**Backend mới** (route → service → repo, giữ nguyên repository pattern):
+- `GET /api/symbols?q=` — search ticker/tên, xếp hạng exact → prefix → tên. Metadata thuần,
+  không kèm giá để mỗi phím gõ không phải quét `price_daily`.
+- `GET /api/backtest/runs` + `/runs/{id}` — đọc 24 row `backtest_run` có sẵn. Bóc `params` tóm tắt,
+  tính `excess_vs_benchmark = total_return - benchmark_ret`, **loại `params.tickers`** ở endpoint
+  danh sách (1 row arm b chứa 842 mã).
+- `watchlist` — bảng MỚI (đã tạo trên DB thật) + repo + service + GET/POST/DELETE. Hybrid:
+  `items` (user chọn) và `suggestions` (cohort BUY/WATCH) là **hai mảng riêng**, không trộn.
+- `POST /api/portfolio/positions` — mở vị thế từ UI. Validate ở service (bucket, qty>0,
+  stop < entry, ticker tồn tại), trả nguyên snapshot mới để cap breach hiện ngay.
+- `get_db_write` — dependency connection GHI tách riêng, chỉ endpoint ghi mới dùng.
+
+**Frontend**: stock detail (mặc định 1Y + tabs 3M/6M/1Y/3Y/ALL, fetch 4 endpoint song song,
+ô đổi mã Cmd+K), màn Backtest (bảng A/B), màn Watchlist (thêm/xoá + gợi ý), form thêm vị thế.
+Payload chart FPT **337 KB → 31,6 KB** (2.687 → 249 nến). `tsc --noEmit`, `eslint`, `next build` sạch.
+
+**Chưa làm**: đóng/sửa vị thế (chỉ có tạo), reclassify bucket qua UI, equity curve chart ở màn
+Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
+
+---
+
 ## Current state
 
 - **Phase**: 2.6 ✅ (OOS A/B validation + scorer research HỘI TỤ) → **Phase D redesign scorer** (chờ chốt định vị) + **Portfolio core/sleeve** (chờ review schema).

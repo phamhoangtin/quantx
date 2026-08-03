@@ -288,6 +288,27 @@ CREATE TABLE IF NOT EXISTS position_reclassification_log (
 );
 
 -- ─────────────────────────────────────────────────────────────────────────────
+-- WATCHLIST — danh sách mã DO USER tự chọn theo dõi.
+--
+-- KHÁC với cohort WATCH của scorer: `signal_daily.recommendation='WATCH'` là ý
+-- kiến của máy, tính lại mỗi phiên và tự biến mất; bảng này là ý muốn của người,
+-- chỉ đổi khi user thêm/xoá. Màn Theo dõi hiện danh sách này, kèm gợi ý từ cohort
+-- WATCH để one-click thêm vào — hai nguồn tách bạch, không trộn.
+--
+-- ĐƠN VỊ GIÁ: `target_price` là VND THẬT (giống portfolio_position, xem AGENTS.md)
+-- — user nhập đúng con số nhìn thấy ở broker, không phải nghìn-VND của price_daily.
+-- ─────────────────────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS watchlist (
+    id              BIGINT PRIMARY KEY,
+    ticker          VARCHAR NOT NULL UNIQUE REFERENCES symbol(ticker),
+    market          VARCHAR,
+    added_date      DATE NOT NULL DEFAULT current_date,
+    target_price    DECIMAL(18,4),      -- VND thật, KHÔNG phải nghìn-VND
+    note            TEXT,
+    created_at      TIMESTAMP DEFAULT now()
+);
+
+-- ─────────────────────────────────────────────────────────────────────────────
 -- BACKTEST_RUN — kết quả backtesting
 -- ─────────────────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS backtest_run (

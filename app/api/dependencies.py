@@ -37,3 +37,29 @@ def get_db() -> Generator[duckdb.DuckDBPyConnection, None, None]:
         yield conn
     finally:
         conn.close()
+
+
+def get_db_write() -> Generator[duckdb.DuckDBPyConnection, None, None]:
+    """
+    Connection GHI cho các endpoint user nhập liệu (watchlist, portfolio).
+
+    Tách khỏi `get_db` chứ không nâng cả serving layer lên read-write: DuckDB là
+    single-writer, mọi request đọc mà giữ write-lock sẽ chặn script sync/indicator
+    chạy nền. Chỉ endpoint nào thực sự ghi mới mở connection này, và đóng ngay.
+    """
+    try:
+        conn = get_connection(read_only=False)
+    except duckdb.Error as e:
+        logger.error(f"[api] không mở được DuckDB để ghi ({settings.duckdb_path}): {e}")
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Không ghi được vào database — DuckDB chỉ cho 1 tiến trình ghi "
+                "tại một thời điểm. Nhiều khả năng script sync/indicator đang "
+                "chạy. Thử lại sau khi script xong."
+            ),
+        ) from e
+    try:
+        yield conn
+    finally:
+        conn.close()

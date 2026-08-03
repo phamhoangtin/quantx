@@ -1,21 +1,25 @@
 """
-GET /api/portfolio — snapshot danh mục, tách core/sleeve.
+GET  /api/portfolio             — snapshot danh mục, tách core/sleeve
+POST /api/portfolio/positions   — mở 1 vị thế mới (giá VND THẬT)
 
-Route chỉ map service → JSON. Không tính toán ở đây.
+Route chỉ map service → JSON. Không tính toán, không validate nghiệp vụ ở đây —
+validate nằm trong service để script CLI và UI dùng chung một luật.
 """
 from __future__ import annotations
 
 from datetime import date
 
 import duckdb
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_db, get_db_write
 from app.services.portfolio_service import (
     BucketTotals,
+    PortfolioError,
     PortfolioSnapshot,
     PositionView,
+    create_position,
     get_portfolio_snapshot,
 )
 
@@ -137,6 +141,55 @@ def _snapshot_out(s: PortfolioSnapshot) -> PortfolioOut:
     )
 
 
+class PositionCreateIn(BaseModel):
+    ticker: str = Field(..., min_length=1, max_length=20)
+    quantity: int = Field(..., gt=0, description="Số cổ phiếu")
+    entry_price: float = Field(
+        ...,
+        gt=0,
+        description=(
+            "Giá vốn — VND THẬT, đúng con số ở broker (68000). KHÔNG nhập theo "
+            "nghìn-VND (68): convention đó chỉ tồn tại trong price_daily."
+        ),
+    )
+    bucket: str = Field("core", description="core | sleeve")
+    entry_date: date | None = Field(None, description="Thiếu thì lấy hôm nay")
+    strategy_type: str | None = Field(None, max_length=20, description="swing | position")
+    stop_loss: float | None = Field(None, gt=0)
+    target_price: float | None = Field(None, gt=0)
+    notes: str | None = Field(None, max_length=500)
+
+
 @router.get("", response_model=PortfolioOut, summary="Snapshot danh mục core/sleeve")
 def read_portfolio(conn: duckdb.DuckDBPyConnection = Depends(get_db)) -> PortfolioOut:
+    return _snapshot_out(get_portfolio_snapshot(conn))
+
+
+@router.post(
+    "/positions",
+    response_model=PortfolioOut,
+    status_code=201,
+    summary="Mở vị thế mới (giá VND thật)",
+)
+def create_portfolio_position(
+    payload: PositionCreateIn,
+    conn: duckdb.DuckDBPyConnection = Depends(get_db_write),
+) -> PortfolioOut:
+    try:
+        create_position(
+            conn,
+            ticker=payload.ticker,
+            quantity=payload.quantity,
+            entry_price=payload.entry_price,
+            bucket=payload.bucket,
+            entry_date=payload.entry_date,
+            strategy_type=payload.strategy_type,
+            stop_loss=payload.stop_loss,
+            target_price=payload.target_price,
+            notes=payload.notes,
+        )
+    except PortfolioError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e)) from e
+    # Trả nguyên snapshot mới: thêm 1 vị thế sleeve có thể đẩy cap qua 10%/15%,
+    # FE phải thấy ngay cảnh báo đó chứ không phải đợi lần load sau.
     return _snapshot_out(get_portfolio_snapshot(conn))

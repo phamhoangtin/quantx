@@ -43,6 +43,7 @@ from app.storage.repositories.portfolio_repo import (
     PortfolioRepository,
     SleeveCapitalRepository,
 )
+from app.storage.repositories.symbol_repo import SymbolRepository
 
 BUCKETS = ("core", "sleeve")
 
@@ -202,6 +203,94 @@ def _cap_status(cap_pct: float | None) -> str:
     if cap_pct > SLEEVE_CAP_WARN:
         return "warn"
     return "ok"
+
+
+class PortfolioError(Exception):
+    """Lỗi nghiệp vụ portfolio — route map sang 4xx, không phải 500."""
+
+    def __init__(self, message: str, status_code: int = 400) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def create_position(
+    conn: duckdb.DuckDBPyConnection,
+    ticker: str,
+    quantity: int,
+    entry_price: float,
+    bucket: str = "core",
+    entry_date: date | None = None,
+    strategy_type: str | None = None,
+    stop_loss: float | None = None,
+    target_price: float | None = None,
+    notes: str | None = None,
+) -> int:
+    """
+    Mở 1 vị thế mới. Trả `id`.
+
+    GIÁ NHẬN VÀO LÀ VND THẬT — đúng con số ở broker (68000), không phải nghìn-VND
+    của `price_daily`. Service KHÔNG tự quy đổi: đoán hộ user đơn vị nào là cách
+    chắc chắn nhất để ghi sai. Sai đơn vị sẽ bị `get_portfolio_snapshot()` bắt và
+    đẩy vào `warnings[]` ngay lần đọc kế tiếp.
+
+    Validate ở đây (service), không ở route: cùng một luật phải áp cho mọi caller
+    — API, script CLI, hay UI.
+    """
+    ticker = ticker.strip().upper()
+    if not ticker:
+        raise PortfolioError("Thiếu mã chứng khoán.", status_code=422)
+    if bucket not in BUCKETS:
+        raise PortfolioError(
+            f"bucket phải là 'core' hoặc 'sleeve', nhận được {bucket!r}.",
+            status_code=422,
+        )
+    if quantity is None or quantity <= 0:
+        raise PortfolioError("Số lượng phải lớn hơn 0.", status_code=422)
+    if entry_price is None or entry_price <= 0:
+        raise PortfolioError("Giá vốn phải lớn hơn 0.", status_code=422)
+
+    symbol = SymbolRepository(conn).get(ticker)
+    if symbol is None:
+        # Chặn ở đây thay vì để FK nổ — lỗi FK của DuckDB không nói được mã nào sai.
+        raise PortfolioError(
+            f"Không tìm thấy mã {ticker} trong bảng symbol.", status_code=404
+        )
+
+    repo = PortfolioRepository(conn)
+    entry_date = entry_date or date.today()
+
+    if stop_loss is not None and stop_loss >= entry_price:
+        # Cảnh báo-cứng: stop trên giá vốn nghĩa là cắt lỗ ngay khi vừa mở.
+        raise PortfolioError(
+            f"Stop loss ({stop_loss:,.0f}) phải thấp hơn giá vốn "
+            f"({entry_price:,.0f}).",
+            status_code=422,
+        )
+
+    position_id = repo.insert_position(
+        ticker=ticker,
+        market=symbol.market,
+        bucket=bucket,
+        quantity=quantity,
+        entry_price=entry_price,
+        entry_date=entry_date,
+        strategy_type=strategy_type,
+        stop_loss=stop_loss,
+        target_price=target_price,
+        notes=notes,
+    )
+
+    if not repo.has_bucket_column() and bucket == "sleeve":
+        logger.warning(
+            f"[portfolio] {ticker}: DB chưa có cột `bucket`, vị thế sleeve này "
+            "đang được lưu như core. Chạy migration core/sleeve."
+        )
+
+    logger.info(
+        f"[portfolio] + id={position_id} {ticker} bucket={bucket} "
+        f"qty={quantity} @ {entry_price:,.0f} ({entry_date})"
+    )
+    return position_id
 
 
 def get_portfolio_snapshot(conn: duckdb.DuckDBPyConnection) -> PortfolioSnapshot:
