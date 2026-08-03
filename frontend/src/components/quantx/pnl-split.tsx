@@ -1,7 +1,7 @@
 import type { PortfolioBucketSummary } from "@/lib/api/types";
 import { formatInt, formatLargeValue } from "@/lib/format";
 import { signClass } from "@/lib/sign-class";
-import { BucketBadge } from "@/components/stocklens/bucket-badge";
+import { BucketBadge } from "@/components/quantx/bucket-badge";
 import { Card } from "@/components/ui/card";
 
 /**

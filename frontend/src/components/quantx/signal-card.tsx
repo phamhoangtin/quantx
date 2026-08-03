@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { SignalToday } from "@/lib/api/types";
 import { formatDateVN, formatPercent, formatPriceVN, formatScore } from "@/lib/format";
 import { signClass } from "@/lib/sign-class";
-import { RecommendationPill } from "@/components/stocklens/recommendation-pill";
+import { RecommendationPill } from "@/components/quantx/recommendation-pill";
 
 /**
  * Whole card links to the stock detail. `close`/`change_pct` are the price
@@ -14,7 +14,7 @@ export function SignalCard({ signal }: { signal: SignalToday }) {
   return (
     <Link
       href={`/stock/${encodeURIComponent(signal.ticker)}`}
-      className="flex flex-col gap-3 rounded-xl border border-border p-4 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-stocklens-accent"
+      className="flex flex-col gap-3 rounded-xl border border-border p-4 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-quantx-accent"
     >
       <div className="flex items-start justify-between gap-3">
         <div>

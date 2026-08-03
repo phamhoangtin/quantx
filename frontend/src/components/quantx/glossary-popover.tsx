@@ -29,7 +29,7 @@ export function GlossaryPopover({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="cursor-help border-b border-dashed border-border text-left text-muted-foreground outline-none hover:border-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-stocklens-accent"
+          className="cursor-help border-b border-dashed border-border text-left text-muted-foreground outline-none hover:border-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-quantx-accent"
         >
           {label}
         </button>

@@ -5,7 +5,7 @@ import { formatDateVN, formatInt } from "@/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
-import { SignalCard } from "@/components/stocklens/signal-card";
+import { SignalCard } from "@/components/quantx/signal-card";
 import type { TodaySignalsResponse } from "@/lib/api/types";
 
 export default async function TodayPage() {

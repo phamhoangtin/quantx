@@ -22,7 +22,7 @@ def main() -> None:
         load_dotenv(env_path)
         print(f"Loaded {env_path}")
 
-    db_path = os.environ.get("DUCKDB_PATH", "data/duckdb/stocklens.duckdb")
+    db_path = os.environ.get("DUCKDB_PATH", "data/duckdb/quantx.duckdb")
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
     import duckdb

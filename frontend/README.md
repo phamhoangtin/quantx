@@ -1,4 +1,4 @@
-# StockLens frontend
+# QuantX frontend
 
 Next.js 15 (App Router) + TypeScript strict + Tailwind + shadcn/ui (zinc). See
 [`../front_end.md`](../front_end.md) for the source-of-truth spec.
@@ -30,7 +30,7 @@ npx tsc --noEmit # typecheck
 - `src/components/ui/` — shadcn primitives (generated, base color zinc).
 - `src/components/layout/` — sidebar, mobile nav, theme toggle (app chrome).
 - `src/components/shared/` — generic page-level building blocks (empty state, page header).
-- `src/components/stocklens/` — domain components consuming pre-formatted backend
+- `src/components/quantx/` — domain components consuming pre-formatted backend
   data (front_end.md §6). Not created yet — first screen still to be built.
 - `src/lib/format.ts` — number formatting (VN price, %, large values, score). Pure
   functions, no business logic.

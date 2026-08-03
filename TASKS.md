@@ -1,6 +1,6 @@
-# StockLens — Tasks
+# QuantX — Tasks
 
-> Spec: **stocklens-mvp**. Steering: [AGENTS.md](AGENTS.md).
+> Spec: **QuantX-mvp**. Steering: [AGENTS.md](AGENTS.md).
 > Update mỗi khi hoàn thành 1 task hoặc có DB snapshot mới.
 
 ---
@@ -38,7 +38,7 @@ Fix: **NEW** [`PriceRepository.get_warmup_start()`](app/storage/repositories/pri
 
 ### Dọn hậu quả lần chạy hỏng
 56.098 dòng ghi bằng warmup hỏng đã bị xoá; `indicator_daily` khôi phục từ
-`stocklens.backup-2026-08-03.duckdb` rồi tính lại → `errors=0`, processed 1426.
+`quantx.backup-2026-08-03.duckdb` rồi tính lại → `errors=0`, processed 1426.
 
 **Tác động lên mốc freeze 05-07 (đã đo):** `ema_200`/`rsi_14`/`adx_14`/`rs_score_6m` **giống hệt
 từng byte**. Chỉ `rs_rank_6m` xê dịch 641/880 mã, **tối đa 2 điểm rank**, TB 0,84 — tất yếu vì

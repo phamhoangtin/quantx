@@ -11,7 +11,7 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    duckdb_path: str = Field("data/duckdb/stocklens.duckdb")
+    duckdb_path: str = Field("data/duckdb/quantx.duckdb")
     anthropic_api_key: str = Field("")
     anthropic_model: str = Field("claude-sonnet-4-20250514")
     telegram_bot_token: str = Field("")

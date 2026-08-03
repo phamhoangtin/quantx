@@ -8,7 +8,7 @@ import { addToWatchlist, removeFromWatchlist } from "@/lib/api/client";
 import type { WatchlistResponse } from "@/lib/api/types";
 import { formatDateVN, formatPercent, formatPriceVN, formatScore } from "@/lib/format";
 import { signClass } from "@/lib/sign-class";
-import { RecommendationPill } from "@/components/stocklens/recommendation-pill";
+import { RecommendationPill } from "@/components/quantx/recommendation-pill";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
 
 /**

@@ -26,7 +26,7 @@ _log_dir = os.path.join(os.path.dirname(__file__), "..", "..", "logs")
 os.makedirs(_log_dir, exist_ok=True)
 
 logger.add(
-    os.path.join(_log_dir, "stocklens_{time:YYYY-MM-DD}.log"),
+    os.path.join(_log_dir, "quantx_{time:YYYY-MM-DD}.log"),
     rotation="00:00",       # rotate lúc nửa đêm
     retention="30 days",
     level="DEBUG",

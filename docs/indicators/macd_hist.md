@@ -3,7 +3,7 @@
 Histogram = đường MACD (EMA12 − EMA26) trừ đường tín hiệu (EMA9 của MACD). Dương nghĩa là
 động lượng ngắn hạn đang nghiêng về phía mua, âm là nghiêng về phía bán.
 
-StockLens tách hai khái niệm khác nhau trên cùng cột này:
+QuantX tách hai khái niệm khác nhau trên cùng cột này:
 
 - **Event** (`macd_hist_cross_positive`): histogram vừa đổi dấu từ âm sang dương ngay phiên
   này — đây là tín hiệu mới, được cộng điểm swing.

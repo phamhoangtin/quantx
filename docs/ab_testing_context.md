@@ -1,4 +1,4 @@
-# StockLens — Bối cảnh A/B testing cho scorer (brief cho claude.ai)
+# QuantX — Bối cảnh A/B testing cho scorer (brief cho claude.ai)
 
 > Tài liệu tự chứa để dán vào claude.ai nhờ phân tích & lên kế hoạch lại việc validate scorer.
 > Đọc giả không có repo — mọi thứ cần thiết nằm trong file này.
@@ -17,7 +17,7 @@ lên kế hoạch lại: **đo cái gì, trên tham số nào, benchmark ra sao,
 
 ## 1. Sản phẩm & tín hiệu
 
-StockLens: app phân tích cổ phiếu cá nhân, sinh tín hiệu mua hằng ngày cho thị trường Việt Nam
+QuantX: app phân tích cổ phiếu cá nhân, sinh tín hiệu mua hằng ngày cho thị trường Việt Nam
 (HOSE/HNX/UPCOM, ~1,540 mã) + dự kiến mở rộng global. Tín hiệu **rule-based, deterministic**
 (KHÔNG ML, KHÔNG dùng LLM cho signal — LLM chỉ giải thích). Dữ liệu giá EOD, dùng `adj_close`
 (đã điều chỉnh cổ tức) cho mọi indicator.
@@ -466,7 +466,7 @@ rebalance hằng tháng, giữ 21 phiên, universe pass-filter. Phí round-trip 
    Vượt qua 3/3 cổng của giao thức đọc harness.
 2. ⚠️ **v2 là QUALITY/DEFENSIVE TILT**, xác nhận ở cấp portfolio (không chỉ IC): "thua ít hơn, gồng bear tốt"
    (down-alpha +2.24%) chứ KHÔNG "bắt sóng tăng" (up-alpha chỉ +0.24%). IC §14 hơi thổi phồng edge up-market.
-3. 📌 **Quyết định sản phẩm**: nếu StockLens muốn "sáng nay mua mã tăng mạnh" → v2 một mình KHÔNG đủ (thiếu
+3. 📌 **Quyết định sản phẩm**: nếu QuantX muốn "sáng nay mua mã tăng mạnh" → v2 một mình KHÔNG đủ (thiếu
    upside capture). Nếu định vị "giữ vốn, chọn mã chất lượng, gồng bear" → v2 là core tốt. Cần chọn định vị.
 4. ⚠️ **Vẫn cần multi-year**: up-alpha +0.24% đo trên 19 tháng IS (gần in-sample); OOS chỉ 5 tháng bear.
    Multi-year 2016-2023 mới xác nhận tính cách & alpha qua nhiều chu kỳ.

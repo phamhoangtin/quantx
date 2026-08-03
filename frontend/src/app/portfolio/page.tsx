@@ -6,12 +6,12 @@ import { isKnownBucket } from "@/lib/portfolio/bucket";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
-import { MigrationBanner } from "@/components/stocklens/migration-banner";
-import { PnLSplit } from "@/components/stocklens/pnl-split";
-import { CapMeter } from "@/components/stocklens/cap-meter";
-import { EntitlementPanel } from "@/components/stocklens/entitlement-panel";
-import { PositionsTable } from "@/components/stocklens/positions-table";
-import { AddPositionForm } from "@/components/stocklens/add-position-form";
+import { MigrationBanner } from "@/components/quantx/migration-banner";
+import { PnLSplit } from "@/components/quantx/pnl-split";
+import { CapMeter } from "@/components/quantx/cap-meter";
+import { EntitlementPanel } from "@/components/quantx/entitlement-panel";
+import { PositionsTable } from "@/components/quantx/positions-table";
+import { AddPositionForm } from "@/components/quantx/add-position-form";
 import type { PortfolioResponse } from "@/lib/api/types";
 
 export default async function PortfolioPage() {

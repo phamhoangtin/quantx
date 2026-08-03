@@ -1,7 +1,7 @@
 import { getGlossaryEntry } from "@/lib/glossary";
 import type { IndicatorFieldConfig } from "@/lib/stock/indicator-groups";
 import { formatIndicatorValue } from "@/lib/stock/indicator-groups";
-import { GlossaryPopover } from "@/components/stocklens/glossary-popover";
+import { GlossaryPopover } from "@/components/quantx/glossary-popover";
 
 /**
  * One indicator row: name (glossary popover trigger) + formatted value +

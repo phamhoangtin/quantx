@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 
 import type { IndicatorGroupConfig } from "@/lib/stock/indicator-groups";
 import { formatIndicatorValue } from "@/lib/stock/indicator-groups";
-import { IndicatorCell } from "@/components/stocklens/indicator-cell";
+import { IndicatorCell } from "@/components/quantx/indicator-cell";
 
 /**
  * Collapsible indicator group, collapsed by default (front_end.md §4.2) —

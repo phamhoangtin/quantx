@@ -29,9 +29,9 @@ ALLOWED_ORIGINS = [
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="StockLens API",
+        title="QuantX API",
         version="0.1.0",
-        description="Serving layer đọc DuckDB cho StockLens frontend.",
+        description="Serving layer đọc DuckDB cho QuantX frontend.",
     )
 
     app.add_middleware(
@@ -53,7 +53,7 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok", "duckdb_path": settings.duckdb_path}
 
-    logger.info(f"[api] StockLens API ready — duckdb={settings.duckdb_path}")
+    logger.info(f"[api] QuantX API ready — duckdb={settings.duckdb_path}")
     return app
 
 

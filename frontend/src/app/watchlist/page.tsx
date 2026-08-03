@@ -4,7 +4,7 @@ import { API_BASE_URL, getWatchlist } from "@/lib/api/client";
 import type { WatchlistResponse } from "@/lib/api/types";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { WatchlistManager } from "@/components/stocklens/watchlist-manager";
+import { WatchlistManager } from "@/components/quantx/watchlist-manager";
 
 export default async function WatchlistPage() {
   let data: WatchlistResponse;

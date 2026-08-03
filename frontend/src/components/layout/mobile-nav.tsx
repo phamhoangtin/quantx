@@ -29,7 +29,7 @@ export function MobileNav() {
     <header className="flex h-14 items-center justify-between gap-2 border-b border-border px-4 lg:hidden">
       <div className="flex items-center gap-2">
         <ChartCandlestick className="size-[18px] text-muted-foreground" />
-        <span className="text-sm font-medium tracking-tight">StockLens</span>
+        <span className="text-sm font-medium tracking-tight">QuantX</span>
       </div>
 
       <div className="flex items-center gap-2">
@@ -44,7 +44,7 @@ export function MobileNav() {
             <SheetHeader className="border-b border-border">
               <SheetTitle className="flex items-center gap-2 text-sm font-medium">
                 <ChartCandlestick className="size-[18px] text-muted-foreground" />
-                StockLens
+                QuantX
               </SheetTitle>
             </SheetHeader>
             <nav className="flex flex-col gap-0.5 p-2">

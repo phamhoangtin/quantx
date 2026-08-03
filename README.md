@@ -1,4 +1,4 @@
-# StockLens (QuantX)
+# QuantX
 
 Personal stock-analysis app for a solo investor. Generates daily buy signals across the Vietnamese
 market (HOSE/HNX/UPCOM) and selected global markets (US/HK/SG/JP) using deterministic

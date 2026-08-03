@@ -1,5 +1,5 @@
 """
-quantx project initializer.
+QuantX project initializer.
 Run once from the repo root: python init_project.py
 """
 
@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     )
 
     # Database
-    duckdb_path: str = Field("data/duckdb/stocklens.duckdb")
+    duckdb_path: str = Field("data/duckdb/quantx.duckdb")
 
     # Anthropic
     anthropic_api_key: str = Field("")
@@ -181,7 +181,7 @@ logger.add(
     colorize=True,
 )
 logger.add(
-    "logs/stocklens.log",
+    "logs/quantx.log",
     rotation="1 week",
     retention="1 month",
     level="DEBUG",
@@ -196,23 +196,23 @@ FILES["app/core/exceptions.py"] = """\
 from __future__ import annotations
 
 
-class StockLensError(Exception):
+class QuantXError(Exception):
     \"\"\"Base exception\"\"\"
 
 
-class ProviderError(StockLensError):
+class ProviderError(QuantXError):
     \"\"\"Data provider failed (network, auth, rate-limit)\"\"\"
 
 
-class InsufficientDataError(StockLensError):
+class InsufficientDataError(QuantXError):
     \"\"\"Not enough price history to calculate indicator\"\"\"
 
 
-class ScoringError(StockLensError):
+class ScoringError(QuantXError):
     \"\"\"Signal scoring failed\"\"\"
 
 
-class AgentError(StockLensError):
+class AgentError(QuantXError):
     \"\"\"LLM agent call failed\"\"\"
 """
 
@@ -954,14 +954,14 @@ from app.core.logging import logger
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting StockLens")
+    logger.info("Starting QuantX")
     init_db()
     yield
-    logger.info("Shutting down StockLens")
+    logger.info("Shutting down QuantX")
 
 
 app = FastAPI(
-    title="StockLens API",
+    title="QuantX API",
     description="Personal stock analysis — VN + Global",
     version="0.1.0",
     lifespan=lifespan,
@@ -1017,7 +1017,7 @@ if __name__ == "__main__":
 # ── .env.example ─────────────────────────────────────────────
 FILES[".venv_quantx"] = """\
 # Database
-DUCKDB_PATH=data/duckdb/stocklens.duckdb
+DUCKDB_PATH=data/duckdb/quantx.duckdb
 
 # Anthropic
 ANTHROPIC_API_KEY=sk-ant-...
@@ -1050,7 +1050,7 @@ ENABLE_TELEGRAM=true
 # ── pyproject.toml ────────────────────────────────────────────
 FILES["pyproject.toml"] = """\
 [project]
-name = "stocklens"
+name = "quantx"
 version = "0.1.0"
 description = "Personal stock analysis — VN + Global markets"
 requires-python = ">=3.12"
@@ -1174,7 +1174,7 @@ def create_structure() -> None:
         else:
             skipped += 1
 
-    print(f"\n  StockLens scaffold complete")
+    print(f"\n  QuantX scaffold complete")
     print(f"   {len(FOLDERS)} folders")
     print(f"   {created} files created  |  {skipped} files skipped (already exist)")
     print("\nNext steps:")

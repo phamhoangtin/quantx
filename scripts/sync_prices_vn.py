@@ -123,7 +123,7 @@ def run(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Daily sync giá VN vào StockLens DuckDB",
+        description="Daily sync giá VN vào QuantX DuckDB",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )

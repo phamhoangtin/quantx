@@ -20,7 +20,7 @@ export function BucketBadge({ bucket }: { bucket: string }) {
   return (
     <Badge
       variant="outline"
-      className="border-stocklens-accent/40 text-stocklens-accent"
+      className="border-quantx-accent/40 text-quantx-accent"
     >
       Sleeve
     </Badge>

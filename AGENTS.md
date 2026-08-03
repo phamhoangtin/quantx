@@ -1,4 +1,4 @@
-# StockLens — Agent Steering
+# QuantX — Agent Steering
 
 > Personal stock analysis app. Generates daily buy signals across Vietnamese (HOSE/HNX)
 > and global markets (US, HK, SG, JP) using rule-based technical scoring + LLM-generated
@@ -25,6 +25,43 @@ LLM **chỉ ở presentation layer**. Signal engine luôn rule-based, determinis
 
 - **Bỏ qua khi scan**: `learning_indicator/` — sandbox để học chỉ báo, KHÔNG phải production code. `data/`, `logs/`, `__pycache__/`, `.venv_quantx/`, `frontend/node_modules/`, `frontend/.next/` cũng bỏ qua.
 - **Production code** chỉ ở `app/`, `scripts/`, `tests/`, `docs/` (backend) và `frontend/src/` (UI).
+
+---
+
+## Naming — quy ước tên dự án (ĐỌC TRƯỚC KHI ĐỔI TÊN BẤT CỨ THỨ GÌ)
+
+Tên dự án là **QuantX**. Đúng hai dạng, không có dạng thứ ba:
+
+| Dạng | Dùng ở đâu | Ví dụ |
+|---|---|---|
+| `QuantX` | Tên hiển thị: tiêu đề, prose, UI label, `FastAPI(title=...)`, tên class | `QuantXError`, `title="QuantX API"`, sidebar `QuantX` |
+| `quantx` | Mọi identifier: thư mục, file, CSS var, tên log, venv, package name | `.venv_quantx/`, `data/duckdb/quantx.duckdb`, `--quantx-accent`, `frontend/src/components/quantx/`, `logs/quantx_{time}.log` |
+
+**KHÔNG BAO GIỜ chạy find/replace mù trên tên dự án.** Ngày 2026-08-04 đã xảy ra đúng tai nạn đó:
+một lần replace gom tất cả (`quantx`, `QuantX`, `stocklens`) thành `StockLens` ở 87 chỗ, làm
+`run.sh` trỏ vào `.venv_StockLens` không tồn tại, `.claude/settings.json` hết khớp allowlist, và
+`tsc`/`next build` chết 20 lỗi `TS1261`. Lý do: **một số token là ĐƯỜNG DẪN THẬT**, đổi case là hỏng.
+
+Nếu buộc phải đổi tên, thứ tự an toàn:
+1. Sửa các token là **đường dẫn/identifier trước** (venv, file DB, thư mục component, CSS var, tên log) — cụ thể trước, tổng quát sau.
+2. `git mv` thư mục; nếu chỉ đổi case thì phải đi **2 bước** (`a` → `tmp` → `A`) vì macOS case-insensitive.
+3. Đổi phần **hiển thị** sau cùng.
+4. Loại trừ khi replace: `data/ logs/ .venv_quantx/ node_modules/ .next/ .git/ __pycache__/ *.duckdb *.wal .env* package-lock.json`
+5. Verify: `pytest -q` · `npx tsc --noEmit` · `npm run build` · `uvicorn app.main:app` khởi động · `SELECT count(*) FROM price_daily` khớp số cũ.
+
+> Dự án từng mang tên **StockLens** (đổi về QuantX ngày 2026-08-04). Tên cũ được giữ lại **cố ý ở
+> đúng hai nơi**: mục Naming này, và [docs/handoff_2026-08-04.md](docs/handoff_2026-08-04.md) (biên
+> bản sự cố). Trạng thái đúng:
+>
+> ```bash
+> grep -ril stocklens --exclude-dir={.git,node_modules,.next,__pycache__,.venv_quantx,data,logs} .
+> # → chỉ được ra 2 file: AGENTS.md và docs/handoff_2026-08-04.md
+> ```
+>
+> Ra file thứ ba = có chỗ chưa đổi. Ra 0 file = ai đó vừa replace mù lần nữa và xoá mất cả mốc này.
+
+`frontend/tsconfig.json` bật `forceConsistentCasingInFileNames: true` để lỗi lệch case bị `tsc`
+chặn ngay thay vì im lặng chờ tới lúc build trên Linux/CI.
 
 ---
 
@@ -234,7 +271,7 @@ Prompt templates: [app/agents/prompt_templates/](app/agents/prompt_templates/).
 ## Environment variables — `.env`
 
 ```env
-DUCKDB_PATH=data/duckdb/stocklens.duckdb
+DUCKDB_PATH=data/duckdb/quantx.duckdb
 ANTHROPIC_API_KEY=sk-ant-...
 ANTHROPIC_MODEL=claude-sonnet-4-20250514
 VNSTOCK_API_KEY=...                  # Community tier

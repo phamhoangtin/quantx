@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# StockLens — dev launcher.
+# QuantX — dev launcher.
 #
 #   ./run.sh          # chạy cả backend (FastAPI :8000) + frontend (Next.js :3000)
 #   ./run.sh api      # chỉ backend
@@ -20,7 +20,7 @@ API_PORT="${API_PORT:-8000}"
 WEB_PORT="${WEB_PORT:-3000}"
 UI_PORT="${UI_PORT:-8501}"
 
-log() { printf '\033[36m[stocklens]\033[0m %s\n' "$*"; }
+log() { printf '\033[36m[QuantX]\033[0m %s\n' "$*"; }
 die() { printf '\033[31m[lỗi]\033[0m %s\n' "$*" >&2; exit 1; }
 
 port_busy() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
@@ -44,7 +44,7 @@ trap cleanup INT TERM EXIT
 [[ -f "$ROOT/.env" ]] || die "Thiếu file .env ở root — chạy: cp .env.example .env"
 
 DB_PATH="$(grep -E '^DUCKDB_PATH=' .env | cut -d= -f2- || true)"
-DB_PATH="${DB_PATH:-data/duckdb/stocklens.duckdb}"
+DB_PATH="${DB_PATH:-data/duckdb/quantx.duckdb}"
 [[ -f "$ROOT/$DB_PATH" ]] || log "⚠ Chưa thấy DB tại $DB_PATH — chạy: $PY scripts/init_db.py"
 
 start_api() {

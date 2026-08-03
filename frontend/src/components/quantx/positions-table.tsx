@@ -7,8 +7,8 @@ import {
   formatPriceVN,
 } from "@/lib/format";
 import { signClass } from "@/lib/sign-class";
-import { BucketBadge } from "@/components/stocklens/bucket-badge";
-import { HoldingPeriodAlarm } from "@/components/stocklens/holding-period-alarm";
+import { BucketBadge } from "@/components/quantx/bucket-badge";
+import { HoldingPeriodAlarm } from "@/components/quantx/holding-period-alarm";
 
 const COLUMNS = [
   "Mã",

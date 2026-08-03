@@ -169,7 +169,7 @@ def run(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Backfill lịch sử giá vào StockLens DuckDB",
+        description="Backfill lịch sử giá vào QuantX DuckDB",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )

@@ -20,12 +20,12 @@ import { formatDateVN, formatInt } from "@/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
-import { StockHeader } from "@/components/stocklens/stock-header";
-import { PriceChart } from "@/components/stocklens/price-chart";
-import { ChartRangeTabs } from "@/components/stocklens/chart-range-tabs";
-import { TickerSwitcher } from "@/components/stocklens/ticker-switcher";
-import { AttributionPlaceholder } from "@/components/stocklens/attribution-placeholder";
-import { IndicatorGroup } from "@/components/stocklens/indicator-group";
+import { StockHeader } from "@/components/quantx/stock-header";
+import { PriceChart } from "@/components/quantx/price-chart";
+import { ChartRangeTabs } from "@/components/quantx/chart-range-tabs";
+import { TickerSwitcher } from "@/components/quantx/ticker-switcher";
+import { AttributionPlaceholder } from "@/components/quantx/attribution-placeholder";
+import { IndicatorGroup } from "@/components/quantx/indicator-group";
 
 /** Today in ISO — the anchor for the requested price window. */
 function todayIso(): string {

@@ -1,4 +1,4 @@
-# StockLens — Architecture
+# QuantX — Architecture
 
 > Steering / tech stack / decisions / commands → [../AGENTS.md](../AGENTS.md).
 > Current task state → [../TASKS.md](../TASKS.md).
@@ -86,7 +86,7 @@ Dùng `tenacity` cho retry logic. Mọi job đều ghi kết quả vào `ingesti
 
 ## 3. Storage — DuckDB
 
-**Database file**: `data/duckdb/stocklens.duckdb`
+**Database file**: `data/duckdb/quantx.duckdb`
 **Schema init**: `app/storage/schema.py`
 
 ### 10 bảng chính

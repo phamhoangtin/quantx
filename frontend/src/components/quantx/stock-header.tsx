@@ -1,7 +1,7 @@
 import type { StockSignalData, StockSummary } from "@/lib/api/types";
 import { formatDateVN, formatPercent, formatPriceVN, formatScore } from "@/lib/format";
 import { signClass } from "@/lib/sign-class";
-import { RecommendationPill } from "@/components/stocklens/recommendation-pill";
+import { RecommendationPill } from "@/components/quantx/recommendation-pill";
 
 /**
  * Price `as_of` and indicator `as_of` are currently ~2 months apart

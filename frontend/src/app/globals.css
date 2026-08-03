@@ -46,13 +46,13 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
 
-  /* StockLens semantic tokens — front_end.md §2. Kept distinct from shadcn's
+  /* QuantX semantic tokens — front_end.md §2. Kept distinct from shadcn's
      neutral --accent/--accent-foreground (used internally for hover states)
      so the zinc base palette stays untouched. */
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
-  --color-stocklens-accent: var(--stocklens-accent);
+  --color-quantx-accent: var(--quantx-accent);
 }
 
 :root {
@@ -95,7 +95,7 @@
   --positive: #16a34a; /* green-600 */
   --negative: #dc2626; /* red-600 */
   --warning: #d97706; /* amber-600 */
-  --stocklens-accent: #2563eb; /* blue-600 — link, focus ring */
+  --quantx-accent: #2563eb; /* blue-600 — link, focus ring */
 }
 
 .dark {
@@ -135,7 +135,7 @@
   --positive: #4ade80; /* green-400 */
   --negative: #f87171; /* red-400 */
   --warning: #fbbf24; /* amber-400 */
-  --stocklens-accent: #60a5fa; /* blue-400 */
+  --quantx-accent: #60a5fa; /* blue-400 */
 }
 
 @layer base {

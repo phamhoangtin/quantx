@@ -6,7 +6,7 @@ import { formatDateVN } from "@/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
-import { BacktestRunsTable } from "@/components/stocklens/backtest-runs-table";
+import { BacktestRunsTable } from "@/components/quantx/backtest-runs-table";
 
 /**
  * Sort by arm, then horizon, then commission — the order the A/B table is read

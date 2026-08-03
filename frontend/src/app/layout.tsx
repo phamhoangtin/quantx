@@ -20,7 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StockLens",
+  title: "QuantX",
   description: "Công cụ phân tích cổ phiếu cá nhân — VN & thị trường toàn cầu",
 };
 

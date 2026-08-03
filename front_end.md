@@ -1,4 +1,4 @@
-# StockLens — Frontend brief
+# QuantX — Frontend brief
 
 > Steering chung: [AGENTS.md](AGENTS.md) · Task state: [TASKS.md](TASKS.md)
 > File này là **source of truth cho frontend**. Mọi quyết định UI/UX/component ghi vào đây.
@@ -236,7 +236,7 @@ compensating control thay cho bức tường vật lý không tồn tại.
 
 ## 6. Component contract
 
-Đặt tại `components/stocklens/`, tất cả nhận data đã format từ server, không tự fetch:
+Đặt tại `components/quantx/`, tất cả nhận data đã format từ server, không tự fetch:
 
 ```
 ScoreBadge          composite + recommendation → pill + số — CHƯA build (attribution/scorer
@@ -284,7 +284,7 @@ HoldingPeriodAlarm  cảnh báo "bag, không phải swing nữa" — nhận th�
 ```
 
 `WarningsBanner` (render `warnings: string[]`) và `ErrorState`/`EmptyState` dùng chung nằm ở
-`components/shared/`, không phải `components/stocklens/` — chúng không gắn với type nghiệp vụ
+`components/shared/`, không phải `components/quantx/` — chúng không gắn với type nghiệp vụ
 nào (Portfolio, Stock...), chỉ nhận string/props generic nên không thuộc component contract này.
 
 `lib/stock/indicator-groups.ts` — config 6 nhóm (Xu hướng/Động lượng/Biến động/Khối lượng/

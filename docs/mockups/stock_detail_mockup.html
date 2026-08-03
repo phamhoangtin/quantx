@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StockLens — Stock Detail</title>
+<title>QuantX — Stock Detail</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -132,7 +132,7 @@ summary .peek{margin-left:auto;font-size:12px;color:var(--fg-3)}
   <div class="topbar">
     <div class="brand">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-      StockLens
+      QuantX
     </div>
     <div class="tools">
       <button class="tab" aria-pressed="true" data-state="pass">FPT · watch</button>
@@ -224,8 +224,8 @@ const ICON = {
 const svg = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+ICON[k]+'</svg>';
 
 const GLOSSARY = {
-  rsi:['RSI (14)','Đo tốc độ và biên độ dao động giá trong 14 phiên, thang 0–100. Dưới 30 thường coi là quá bán, trên 70 là quá mua. StockLens dùng vùng 40–60 làm tín hiệu pullback: mã còn trong xu hướng nhưng vừa nghỉ, không phải bắt đáy.','docs/indicators/rsi_14.md'],
-  macd:['MACD histogram cross','Histogram = MACD line trừ signal line. Cắt từ âm sang dương là EVENT — động lượng vừa đổi chiều ngay phiên này. Khác với việc histogram đang dương (STATE), vốn chỉ nói động lượng đã dương từ trước. StockLens chỉ tính điểm cho EVENT.','docs/indicators/macd_hist_cross.md'],
+  rsi:['RSI (14)','Đo tốc độ và biên độ dao động giá trong 14 phiên, thang 0–100. Dưới 30 thường coi là quá bán, trên 70 là quá mua. QuantX dùng vùng 40–60 làm tín hiệu pullback: mã còn trong xu hướng nhưng vừa nghỉ, không phải bắt đáy.','docs/indicators/rsi_14.md'],
+  macd:['MACD histogram cross','Histogram = MACD line trừ signal line. Cắt từ âm sang dương là EVENT — động lượng vừa đổi chiều ngay phiên này. Khác với việc histogram đang dương (STATE), vốn chỉ nói động lượng đã dương từ trước. QuantX chỉ tính điểm cho EVENT.','docs/indicators/macd_hist_cross.md'],
   stoch:['Stochastic oversold cross','%K cắt lên %D sau khi đã rơi xuống vùng quá bán (min 3 phiên dưới 20). Bắt thời điểm mã bật lên từ vùng nén. Nếu chưa từng chạm vùng quá bán thì cú cắt lên không mang ý nghĩa đảo chiều.','docs/indicators/stoch_cross.md'],
   ema20:['EMA 20','Trung bình động luỹ thừa 20 phiên, đại diện xu hướng ngắn hạn. Giá đóng cửa trên EMA20 nghĩa là phe mua đang kiểm soát khung thời gian swing. Tính trên adj_close, không phải close thô.','docs/indicators/ema_20.md'],
   align:['EMA alignment','EMA20 > EMA50 > EMA200 — ba khung thời gian cùng chỉ một hướng. Đây là điều kiện nền của position score: không có alignment thì mọi tín hiệu ngắn hạn chỉ là nhịp hồi trong downtrend.','docs/indicators/trend_alignment.md'],

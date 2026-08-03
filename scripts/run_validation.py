@@ -107,7 +107,7 @@ def run(args: argparse.Namespace) -> int:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="OOS A/B validation cho StockLens signals",
+        description="OOS A/B validation cho QuantX signals",
         formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__,
     )
     p.add_argument("--market", default="VN")
