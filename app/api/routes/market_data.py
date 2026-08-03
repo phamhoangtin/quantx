@@ -1,1 +1,0 @@
-# GET /prices, /dividends, /events
