@@ -4,6 +4,7 @@ import pandas as pd
 import pandas_ta as ta
 
 from app.core.constants import INDICATOR_PARAMS
+from app.features._ta_safe import safe_column, safe_series
 
 
 def calc_trend(df: pd.DataFrame) -> pd.DataFrame:
@@ -25,15 +26,14 @@ def calc_trend(df: pd.DataFrame) -> pd.DataFrame:
     sma_slow = int(INDICATOR_PARAMS["sma_slow"])
     adx_period = int(INDICATOR_PARAMS["adx_period"])
 
-    df["ema_20"] = ta.ema(close, length=ema_fast)
-    df["ema_50"] = ta.ema(close, length=ema_medium)
-    df["ema_200"] = ta.ema(close, length=ema_slow)
-    df["sma_50"] = ta.sma(close, length=sma_medium)
-    df["sma_200"] = ta.sma(close, length=sma_slow)
+    index = df.index
+    df["ema_20"] = safe_series(ta.ema(close, length=ema_fast), index)
+    df["ema_50"] = safe_series(ta.ema(close, length=ema_medium), index)
+    df["ema_200"] = safe_series(ta.ema(close, length=ema_slow), index)
+    df["sma_50"] = safe_series(ta.sma(close, length=sma_medium), index)
+    df["sma_200"] = safe_series(ta.sma(close, length=sma_slow), index)
 
-    adx = ta.adx(high, low, close, length=adx_period)
-    adx_column = next(column for column in adx.columns if column.startswith("ADX_"))
-    df["adx_14"] = adx[adx_column]
+    df["adx_14"] = safe_column(ta.adx(high, low, close, length=adx_period), "ADX_", index)
 
     df["ema20_above_ema50"] = (df["ema_20"] > df["ema_50"]).where(
         df[["ema_20", "ema_50"]].notna().all(axis=1),

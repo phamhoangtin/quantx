@@ -4,6 +4,7 @@ import pandas as pd
 import pandas_ta as ta
 
 from app.core.constants import INDICATOR_PARAMS
+from app.features._ta_safe import safe_column, safe_series
 
 
 def calc_momentum(df: pd.DataFrame) -> pd.DataFrame:
@@ -33,15 +34,13 @@ def calc_momentum(df: pd.DataFrame) -> pd.DataFrame:
     stoch_threshold = float(INDICATOR_PARAMS["stoch_oversold_threshold"])
     cci_period = int(INDICATOR_PARAMS["cci_period"])
 
-    df["rsi_14"] = ta.rsi(close, length=rsi_period)
+    index = df.index
+    df["rsi_14"] = safe_series(ta.rsi(close, length=rsi_period), index)
 
     macd = ta.macd(close, fast=macd_fast, slow=macd_slow, signal=macd_signal)
-    macd_line_column = next(column for column in macd.columns if column.startswith("MACD_"))
-    macd_signal_column = next(column for column in macd.columns if column.startswith("MACDs_"))
-    macd_hist_column = next(column for column in macd.columns if column.startswith("MACDh_"))
-    df["macd_line"] = macd[macd_line_column]
-    df["macd_signal"] = macd[macd_signal_column]
-    df["macd_hist"] = macd[macd_hist_column]
+    df["macd_line"] = safe_column(macd, "MACD_", index)
+    df["macd_signal"] = safe_column(macd, "MACDs_", index)
+    df["macd_hist"] = safe_column(macd, "MACDh_", index)
 
     prev_hist = df["macd_hist"].shift(1)
     df["macd_hist_cross_positive"] = (
@@ -55,10 +54,8 @@ def calc_momentum(df: pd.DataFrame) -> pd.DataFrame:
     ).where(curr_diff.notna() & prev_diff.notna(), other=pd.NA)
 
     stoch = ta.stoch(high, low, close, k=stoch_k, d=stoch_d)
-    stoch_k_column = next(column for column in stoch.columns if column.startswith("STOCHk_"))
-    stoch_d_column = next(column for column in stoch.columns if column.startswith("STOCHd_"))
-    df["stoch_k"] = stoch[stoch_k_column]
-    df["stoch_d"] = stoch[stoch_d_column]
+    df["stoch_k"] = safe_column(stoch, "STOCHk_", index)
+    df["stoch_d"] = safe_column(stoch, "STOCHd_", index)
 
     prev_k = df["stoch_k"].shift(1)
     prev_d = df["stoch_d"].shift(1)
@@ -72,6 +69,6 @@ def calc_momentum(df: pd.DataFrame) -> pd.DataFrame:
         other=pd.NA,
     )
 
-    df["cci_20"] = ta.cci(high, low, close, length=cci_period)
+    df["cci_20"] = safe_series(ta.cci(high, low, close, length=cci_period), index)
 
     return df

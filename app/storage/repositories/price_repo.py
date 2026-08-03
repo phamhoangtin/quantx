@@ -142,6 +142,32 @@ class PriceRepository:
         query += " ORDER BY trade_date ASC"
         return self._conn.execute(query, params).df()
 
+    def get_warmup_start(self, ticker: str, bars: int, before: date | str) -> date | None:
+        """
+        Ngày giao dịch cách `before` đúng `bars` PHIÊN về trước (không phải ngày lịch).
+
+        Dùng cho warmup của indicator pipeline. Không được thay bằng
+        `before - timedelta(days=bars)`: mã thanh khoản thấp trên UPCOM có thể chỉ
+        giao dịch vài chục phiên trong 400 ngày lịch, nạp theo ngày lịch sẽ thiếu bar
+        cho EMA200/SMA200 → chỉ báo NULL dù DB có thừa lịch sử.
+
+        Trả None nếu mã có ít hơn `bars` phiên trước mốc đó (gọi hàm nên nạp toàn bộ).
+        """
+        row = self._conn.execute(
+            """
+            SELECT MIN(trade_date), COUNT(*) FROM (
+                SELECT trade_date FROM price_daily
+                WHERE ticker = ? AND trade_date <= ?
+                ORDER BY trade_date DESC
+                LIMIT ?
+            )
+            """,
+            [ticker, str(before), bars],
+        ).fetchone()
+        if not row or row[0] is None or row[1] < bars:
+            return None
+        return row[0]
+
     def get_last_date(self, ticker: str) -> date | None:
         row = self._conn.execute(
             "SELECT MAX(trade_date) FROM price_daily WHERE ticker = ?", [ticker]

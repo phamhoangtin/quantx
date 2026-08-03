@@ -5,6 +5,7 @@ import pandas as pd
 import pandas_ta as ta
 
 from app.core.constants import INDICATOR_PARAMS
+from app.features._ta_safe import safe_column, safe_series
 
 
 def calc_volatility(df: pd.DataFrame) -> pd.DataFrame:
@@ -27,19 +28,15 @@ def calc_volatility(df: pd.DataFrame) -> pd.DataFrame:
     vol_long = int(INDICATOR_PARAMS["vol_long_window"])
     trading_days = int(INDICATOR_PARAMS["trading_days_per_year"])
 
+    index = df.index
     bbands = ta.bbands(close, length=bb_period, std=bb_std)
-    bb_upper_column = next(column for column in bbands.columns if column.startswith("BBU_"))
-    bb_middle_column = next(column for column in bbands.columns if column.startswith("BBM_"))
-    bb_lower_column = next(column for column in bbands.columns if column.startswith("BBL_"))
-    bb_pct_column = next(column for column in bbands.columns if column.startswith("BBP_"))
-
-    df["bb_upper"] = bbands[bb_upper_column]
-    df["bb_middle"] = bbands[bb_middle_column]
-    df["bb_lower"] = bbands[bb_lower_column]
-    df["bb_pct_b"] = bbands[bb_pct_column]
+    df["bb_upper"] = safe_column(bbands, "BBU_", index)
+    df["bb_middle"] = safe_column(bbands, "BBM_", index)
+    df["bb_lower"] = safe_column(bbands, "BBL_", index)
+    df["bb_pct_b"] = safe_column(bbands, "BBP_", index)
     df["bb_width"] = (df["bb_upper"] - df["bb_lower"]) / df["bb_middle"]
 
-    df["atr_14"] = ta.atr(high, low, close, length=atr_period)
+    df["atr_14"] = safe_series(ta.atr(high, low, close, length=atr_period), index)
     df["atr_pct"] = (df["atr_14"] / close).where(close > 0)
 
     daily_returns = close.pct_change()

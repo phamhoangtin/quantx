@@ -5,6 +5,65 @@
 
 ---
 
+## Session 2026-08-04 — chạy pipeline tới hiện tại + 2 bug indicator
+
+**Data đã cập nhật tới 2026-08-03.** `price_daily` 3,46M · `indicator_daily` **3.458.595**
+(1.540 mã, trước là 1.511) · `signal_daily` +911 dòng @2026-08-03.
+
+### 🐞 Bug 1 — pandas-ta trả `None`, code không lường (395/1541 mã fail)
+`ta.ema(close, length=200)` trả **`None`** (không phải Series NaN) khi chuỗi ngắn hơn lookback
+→ gán vào DataFrame tạo cột dtype=object → `TypeError: '>' not supported between float and NoneType`
+([trend.py:42](app/features/trend.py#L42)); với hàm trả DataFrame thì `None.columns` → AttributeError.
+
+Fix: **NEW** [app/features/_ta_safe.py](app/features/_ta_safe.py) — `safe_series` / `safe_column` quy
+mọi kết quả về Series NaN. Áp cho `trend.py`, `momentum.py`, `volatility.py`, `volume.py`.
+KHÔNG fallback về 0 (0 là giá trị có nghĩa với MACD hist / CCI / OBV).
+
+### 🐞 Bug 2 — warmup đếm nhầm đơn vị (im lặng, nguy hiểm hơn)
+AGENTS.md ghi "warmup **400 trading days**" nhưng code là `last_calc_date - timedelta(days=400)`
+= 400 **ngày lịch**. Đo thực tế trong 400 ngày lịch: 329 mã chỉ có 100-199 phiên, **310 mã <100 phiên**
+→ EMA200/SMA200 NULL dù DB thừa lịch sử. DP2 nạp 12 phiên, BCP 90 phiên, cả FPT cũng chỉ 271/400.
+
+Hệ quả nếu không phát hiện: ~639 mã vĩnh viễn fail `ema_alignment` → không bao giờ có điểm position,
+**mà không hề ném lỗi**. Chạy resume ra kết quả khác chạy full.
+
+Fix: **NEW** [`PriceRepository.get_warmup_start()`](app/storage/repositories/price_repo.py#L145)
+đếm đúng PHIÊN (`ORDER BY trade_date DESC LIMIT n`). `WARMUP_DAYS` → `WARMUP_BARS`.
+
+### ✅ Test đầu tiên của repo — 20 test, pass hết
+- [tests/test_features/test_ta_safe.py](tests/test_features/test_ta_safe.py) — chuỗi 5/30/186 phiên
+  không được vỡ; chốt chặn ngược: chuỗi đủ dài vẫn phải ra số thật (fix không được biến hết thành NaN).
+- [tests/test_repositories/test_price_repo_warmup.py](tests/test_repositories/test_price_repo_warmup.py)
+  — mã giao dịch 1 phiên/tuần vẫn phải đủ 400 bar; ít hơn `bars` → None để caller nạp full.
+
+### Dọn hậu quả lần chạy hỏng
+56.098 dòng ghi bằng warmup hỏng đã bị xoá; `indicator_daily` khôi phục từ
+`stocklens.backup-2026-08-03.duckdb` rồi tính lại → `errors=0`, processed 1426.
+
+**Tác động lên mốc freeze 05-07 (đã đo):** `ema_200`/`rsi_14`/`adx_14`/`rs_score_6m` **giống hệt
+từng byte**. Chỉ `rs_rank_6m` xê dịch 641/880 mã, **tối đa 2 điểm rank**, TB 0,84 — tất yếu vì
+universe tăng 1.511→1.540 mã. VN dùng variant `income` (đọc `rs_score_6m`, KHÔNG đọc `rs_rank`)
+→ 880 dòng `signal_daily` @05-07 không bị ảnh hưởng.
+
+### Kết quả scoring @2026-08-03
+`processed=1540, skipped=1, errors=0` → **891 AVOID, 20 WATCH, 0 BUY**. Top composite = 65
+(ABB/MSB/SCL/TDM), dưới ngưỡng BUY 70.
+
+Filter loại: liquidity 1.297 · volatility>80% 486 · severe_downtrend 427 · drawdown<−50% 260 ·
+data_quality 200 · abnormal 39.
+
+→ **0 BUY lần nữa xác nhận kết luận Phase 2.6**: scorer binary 4×25 không dùng được. Data tươi
+không sửa được điều đó, cần Phase D.
+
+### ⚠️ Phát hiện phụ — `--date latest` là "latest CỦA TỪNG MÃ"
+`run_scoring --date latest` chấm mỗi mã tại ngày indicator mới nhất *của chính nó*, nên
+`signal_daily` giờ có ~120 signal_date rải rác (38 dòng @2024-07-25 của mã đã ngừng giao dịch).
+Serving layer dùng `max(signal_date)` nên UI vẫn đúng (as_of=2026-08-03, 20 tín hiệu), nhưng
+KHÔNG có cohort "toàn universe cùng một as-of date" cho ngày mới. Cần quyết định: `latest` nên là
+ngày giao dịch chung, hay giữ per-ticker? Ảnh hưởng trực tiếp tới validation nhiều as-of date của Phase 2.6b.
+
+---
+
 ## Session 2026-08-03 (b) — dọn dẹp trước khi bắt đầu Phase D
 
 **Gỡ Streamlit hoàn toàn.** `app/ui/` xoá hẳn (10 file — trong đó 6 file là stub 1 dòng,

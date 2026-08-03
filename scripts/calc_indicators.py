@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import sys
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -32,7 +32,8 @@ from app.storage.repositories.symbol_repo import Symbol, SymbolRepository
 from app.storage.schema import init_schema
 
 
-WARMUP_DAYS = 400
+# 400 PHIÊN giao dịch (không phải ngày lịch) — đủ cho EMA200/SMA200/rs_score_6m/Hurst.
+WARMUP_BARS = 400
 
 
 @dataclass
@@ -131,7 +132,12 @@ def _process_symbol(
 
     price_start = None
     if last_calc_date is not None:
-        price_start = last_calc_date - timedelta(days=WARMUP_DAYS)
+        # Warmup đếm theo PHIÊN, không theo ngày lịch — mã UPCOM thanh khoản thấp
+        # có khi chỉ giao dịch <100 phiên trong 400 ngày lịch, nạp theo ngày lịch
+        # sẽ thiếu bar cho EMA200/SMA200. None = không đủ phiên → nạp toàn bộ.
+        price_start = price_repo.get_warmup_start(
+            symbol.ticker, bars=WARMUP_BARS, before=last_calc_date
+        )
 
     price_df = price_repo.get_df(
         symbol.ticker,

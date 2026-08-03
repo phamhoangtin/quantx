@@ -4,6 +4,7 @@ import pandas as pd
 import pandas_ta as ta
 
 from app.core.constants import INDICATOR_PARAMS
+from app.features._ta_safe import safe_series
 
 
 def calc_volume(df: pd.DataFrame) -> pd.DataFrame:
@@ -31,8 +32,10 @@ def calc_volume(df: pd.DataFrame) -> pd.DataFrame:
     avg_short = int(INDICATOR_PARAMS["vol_avg_short"])
     avg_long = int(INDICATOR_PARAMS["vol_avg_long"])
 
-    df["obv"] = ta.obv(raw_close, volume)
-    df["mfi_14"] = ta.mfi(high, low, raw_close, volume, length=mfi_period)
+    df["obv"] = safe_series(ta.obv(raw_close, volume), df.index)
+    df["mfi_14"] = safe_series(
+        ta.mfi(high, low, raw_close, volume, length=mfi_period), df.index
+    )
 
     typical_price = (high + low + raw_close) / 3
     pv = (typical_price * volume).rolling(window=vwap_window, min_periods=vwap_window).sum()

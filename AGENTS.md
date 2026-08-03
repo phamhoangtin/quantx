@@ -428,6 +428,8 @@ pytest tests/ -v                     # LƯU Ý: hiện 0 test — xem TASKS.md
 
 ### Indicator pipeline
 - **Warmup 400 trading days** trước `start_date` để EMA200/SMA200/rs_score_6m/Hurst ổn định. Cắt warmup khi ghi `indicator_daily`.
+- ⚠️ **Warmup đếm theo PHIÊN, tuyệt đối không dùng `timedelta(days=400)`** — mã UPCOM thanh khoản thấp chỉ giao dịch <100 phiên trong 400 ngày lịch → EMA200 NULL dù DB thừa lịch sử, và **không ném lỗi**. Dùng `PriceRepository.get_warmup_start(ticker, bars, before)`. (Bug thật, fix 2026-08-04.)
+- ⚠️ **`pandas-ta` trả `None` chứ không phải Series NaN** khi chuỗi ngắn hơn lookback → cột dtype=object → so sánh vỡ với `TypeError`. Mọi lời gọi `ta.*` phải bọc `safe_series`/`safe_column` trong [app/features/_ta_safe.py](app/features/_ta_safe.py).
 - **Bắt buộc dùng `adj_close`** trong tất cả features, không phải `close` raw. Sai → false signal hàng loạt trên VN stocks chia cổ tức.
 - **MACD/Stochastic event flags** phải so với row trước (`shift(1)`); state flag chỉ check row hiện tại.
 - **`rs_rank_*`** là cross-sectional — pass tính sau cùng (sau khi mọi mã đã có rs_score).
