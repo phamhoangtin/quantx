@@ -5,9 +5,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 import duckdb
 import pandas as pd
+
+
+def _f(value: Any) -> float | None:
+    """Decimal/None → float/None (DuckDB trả Decimal cho cột DECIMAL)."""
+    return None if value is None else float(value)
 
 
 @dataclass
@@ -152,6 +158,98 @@ class PriceRepository:
 
     def count_rows(self, ticker: str) -> int:
         return self._count(ticker)
+
+    # ── Read cho serving layer (FastAPI) ──────────────────────
+
+    def get_ohlcv(
+        self,
+        ticker: str,
+        start: date | None = None,
+        end: date | None = None,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """
+        OHLCV cho chart — trả `close` RAW (không adjusted), theo AGENTS.md:
+        chart hiển thị OHLC raw, `adj_close` chỉ dùng cho indicator.
+        `adj_close` vẫn trả kèm để caller đối chiếu, nhưng chart phải vẽ `close`.
+
+        Sắp xếp tăng dần theo ngày. `limit` cắt từ ĐUÔI (phiên mới nhất).
+        """
+        predicates = ["ticker = ?"]
+        params: list[Any] = [ticker]
+        if start is not None:
+            predicates.append("trade_date >= ?")
+            params.append(start)
+        if end is not None:
+            predicates.append("trade_date <= ?")
+            params.append(end)
+
+        where_clause = " AND ".join(predicates)
+        if limit is not None:
+            sql = f"""
+                SELECT * FROM (
+                    SELECT trade_date, open, high, low, close, adj_close, volume
+                    FROM price_daily
+                    WHERE {where_clause}
+                    ORDER BY trade_date DESC
+                    LIMIT {int(limit)}
+                ) ORDER BY trade_date ASC
+            """
+        else:
+            sql = f"""
+                SELECT trade_date, open, high, low, close, adj_close, volume
+                FROM price_daily
+                WHERE {where_clause}
+                ORDER BY trade_date ASC
+            """
+
+        rows = self._conn.execute(sql, params).fetchall()
+        return [
+            {
+                "trade_date": r[0],
+                "open": _f(r[1]),
+                "high": _f(r[2]),
+                "low": _f(r[3]),
+                "close": _f(r[4]),
+                "adj_close": _f(r[5]),
+                "volume": int(r[6]) if r[6] is not None else None,
+            }
+            for r in rows
+        ]
+
+    def get_latest_row(self, ticker: str) -> dict[str, Any] | None:
+        """Phiên mới nhất của ticker + % thay đổi so với phiên liền trước."""
+        rows = self._conn.execute(
+            """
+            SELECT trade_date, open, high, low, close, adj_close, volume
+            FROM price_daily
+            WHERE ticker = ?
+            ORDER BY trade_date DESC LIMIT 2
+            """,
+            [ticker],
+        ).fetchall()
+        if not rows:
+            return None
+
+        latest = rows[0]
+        prev_close = _f(rows[1][4]) if len(rows) > 1 else None
+        close = _f(latest[4])
+        change_pct = (
+            (close - prev_close) / prev_close
+            if close is not None and prev_close not in (None, 0)
+            else None
+        )
+        return {
+            "trade_date": latest[0],
+            "open": _f(latest[1]),
+            "high": _f(latest[2]),
+            "low": _f(latest[3]),
+            "close": close,
+            "adj_close": _f(latest[5]),
+            "volume": int(latest[6]) if latest[6] is not None else None,
+            "prev_close": prev_close,
+            "change_pct": change_pct,
+        }
 
     # ── Private ───────────────────────────────────────────────
 

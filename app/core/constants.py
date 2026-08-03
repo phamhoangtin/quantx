@@ -84,10 +84,36 @@ INDICATOR_PARAMS: dict[str, int | float] = {
 SCORE_BUY = 70.0
 SCORE_WATCH = 50.0
 
+# ─────────────────────────────────────────────────────────────────────────────
+# VN PRICE UNIT — DB lưu nghìn-VND, serving layer chuẩn hoá về VND
+#
+# vnstock trả giá VN theo đơn vị nghìn-VND (FPT close = 71.6 nghĩa là 71.600 đ).
+# Toàn bộ DB (price_daily, indicator_daily, market_config.liquidity_threshold)
+# giữ nguyên convention đó — KHÔNG đụng cột DB, vì indicator đang freeze cho
+# validation và scale lại sẽ phá backtest.
+#
+# Serving layer (FastAPI) nhân hệ số này lúc TRẢ RA, để frontend không phải
+# biết convention nào hết. Xem AGENTS.md decision "VN price unit".
+#
+# CHỈ áp cho cột mang đơn vị TIỀN. Không áp cho ratio/%/rank/volume/returns.
+# ─────────────────────────────────────────────────────────────────────────────
+PRICE_SCALE: dict[str, int] = {
+    "VN": 1000,   # nghìn-VND → VND
+    "US": 1,
+    "HK": 1,
+    "SG": 1,
+    "JP": 1,
+}
+DEFAULT_PRICE_SCALE = 1   # market lạ/None → không scale (an toàn hơn đoán)
+
 # Portfolio core/sleeve — trần vốn sleeve (soft walls, xem AGENTS.md)
 # sleeve_pct = sleeve_MV / total_MV tính live theo giá hiện tại.
 SLEEVE_CAP_WARN = 0.10   # > 10% → cảnh báo (vàng)
 SLEEVE_CAP_HARD = 0.15   # > 15% → cờ đỏ cứng
+
+# Holding-period alarm cho sleeve: swing kỳ vọng 1-4 tuần, giữ quá ngưỡng này
+# mà chưa thoát = "bag, không phải swing". Chỉ áp cho bucket='sleeve' đang mở.
+SLEEVE_HOLDING_ALARM_DAYS = 40
 
 # Default data sources per market
 MARKET_DEFAULT_SOURCE: dict[str, str] = {

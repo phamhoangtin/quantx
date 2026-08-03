@@ -9,6 +9,8 @@ from typing import Any
 import duckdb
 import pandas as pd
 
+from app.core.logging import logger
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # v2 indicator columns — phải khớp với app/storage/schema.py indicator_daily
@@ -179,6 +181,99 @@ class IndicatorRepository:
             [ticker],
         ).fetchone()
         return row[0] if row and row[0] else None
+
+    # ── Read cho serving layer (FastAPI) ──────────────────────
+
+    def get_asof(
+        self, ticker: str, as_of: date | None = None
+    ) -> dict[str, Any] | None:
+        """
+        1 row indicator tại calc_date <= `as_of` gần nhất (None → mới nhất).
+        Thiếu ngày chính xác thì lùi về phiên gần nhất, không trả rỗng.
+        """
+        if as_of is None:
+            return self.get_latest(ticker)
+
+        row = self._conn.execute(
+            f"""
+            SELECT ticker, calc_date, {", ".join(INDICATOR_COLUMNS)}
+            FROM indicator_daily
+            WHERE ticker = ? AND calc_date <= ?
+            ORDER BY calc_date DESC
+            LIMIT 1
+            """,
+            [ticker, as_of],
+        ).fetchone()
+
+        if not row:
+            return None
+
+        keys = ["ticker", "calc_date", *INDICATOR_COLUMNS]
+        return dict(zip(keys, row, strict=True))
+
+    def get_percentiles(
+        self,
+        ticker: str,
+        calc_date: date,
+        columns: list[str],
+        market: str | None = None,
+    ) -> dict[str, int | None]:
+        """
+        Percentile cross-sectional của `ticker` trong universe cùng `calc_date`.
+
+        Dùng PERCENT_RANK giống hệt `update_rs_ranks` (ASC NULLS FIRST, ×100,
+        làm tròn int) để 2 chỗ không lệch nhau về định nghĩa.
+
+        Hướng đọc: percentile theo thứ tự TĂNG DẦN của giá trị thô.
+            - `volatility_60d` p90 = biến động cao hơn 90% thị trường (xấu)
+            - `avg_value_20d`  p90 = thanh khoản cao hơn 90% thị trường (tốt)
+            - `current_drawdown` / `distance_52w_high` p10 = rơi sâu hơn 90% (xấu)
+        Caller/FE tự diễn giải chiều tốt-xấu; repo chỉ trả vị trí.
+
+        Cột không nằm trong INDICATOR_COLUMNS bị bỏ qua (chống SQL injection —
+        tên cột không thể tham số hoá được).
+        """
+        safe_columns = [c for c in columns if c in INDICATOR_COLUMNS]
+        unknown = set(columns) - set(safe_columns)
+        if unknown:
+            logger.warning(f"[indicator] bỏ qua cột không hợp lệ: {sorted(unknown)}")
+        if not safe_columns:
+            return {}
+
+        market_join = "JOIN symbol sym ON sym.ticker = ind.ticker" if market else ""
+        market_pred = "AND sym.market = ?" if market else ""
+        params: list[Any] = [calc_date]
+        if market:
+            params.append(market)
+        params.append(ticker)
+
+        select_ranks = ", ".join(
+            f"""CASE WHEN ind.{c} IS NULL THEN NULL ELSE CAST(ROUND(
+                    100 * PERCENT_RANK() OVER (ORDER BY ind.{c} ASC NULLS FIRST)
+                ) AS INTEGER) END AS pct_{c}"""
+            for c in safe_columns
+        )
+
+        row = self._conn.execute(
+            f"""
+            WITH ranked AS (
+                SELECT ind.ticker, {select_ranks}
+                FROM indicator_daily ind
+                {market_join}
+                WHERE ind.calc_date = ? {market_pred}
+            )
+            SELECT {", ".join(f"pct_{c}" for c in safe_columns)}
+            FROM ranked WHERE ticker = ?
+            """,
+            params,
+        ).fetchone()
+
+        if not row:
+            return {c: None for c in safe_columns}
+        return {
+            c: (int(v) if v is not None else None)
+            for c, v in zip(safe_columns, row, strict=True)
+        }
 
     def update_rs_ranks(
         self,

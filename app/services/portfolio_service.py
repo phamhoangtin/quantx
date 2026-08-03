@@ -13,16 +13,31 @@ không recompute indicator. Chỉ:
 
 Ngưỡng cảnh báo sleeve (10% / 15%) lấy từ `app/core/constants.py` — đã chốt
 trong AGENTS.md, không phải quy tắc mới phát minh ở tầng này.
+
+ĐƠN VỊ TIỀN (quan trọng — xem AGENTS.md "portfolio_position lưu VND thật"):
+    portfolio_position.entry_price/exit_price/stop_loss/target_price  → VND THẬT
+        (user nhập đúng con số nhìn thấy ở broker: 68.000, không phải 68)
+    price_daily.close                                                 → nghìn-VND
+        (convention của vnstock, bị cô lập trong price_daily + indicator_daily)
+
+→ Service NHÂN `PRICE_SCALE[market]` vào `last_close` trước khi tính market
+  value, để hai vế cùng đơn vị. `cost_basis` KHÔNG đụng tới (đã là VND).
+  Sai chỗ này thì P&L, cap %, entitlement lệch 1000 lần mà không báo động gì.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 import duckdb
 
-from app.core.constants import SLEEVE_CAP_HARD, SLEEVE_CAP_WARN
+from app.core.constants import (
+    SLEEVE_CAP_HARD,
+    SLEEVE_CAP_WARN,
+    SLEEVE_HOLDING_ALARM_DAYS,
+)
 from app.core.logging import logger
+from app.services.units import get_price_scale, scale_money
 from app.storage.repositories.portfolio_repo import (
     Position,
     PortfolioRepository,
@@ -30,6 +45,11 @@ from app.storage.repositories.portfolio_repo import (
 )
 
 BUCKETS = ("core", "sleeve")
+
+# Nghi nhập nhầm đơn vị: giá vốn nhỏ hơn giá thị trường (đã quy VND) từng này
+# lần trở lên. Nhầm nghìn-VND ↔ VND lệch đúng 1000×; ngưỡng 100 chừa biên rộng
+# mà vẫn không đụng tới mã rơi 90% (ratio 10).
+UNIT_MISMATCH_RATIO = 100.0
 
 
 @dataclass
@@ -43,6 +63,7 @@ class PositionView:
     unrealized_pnl_pct: float | None
     realized_pnl: float | None
     holding_days: int | None
+    holding_period_alarm: bool
 
 
 @dataclass
@@ -138,6 +159,15 @@ def _build_view(p: Position, today: date | None) -> PositionView:
         else None
     )
 
+    # Holding-period alarm: CHỈ sleeve, CHỈ position đang mở, giữ quá ngưỡng.
+    # Core không áp (khác timeframe — core là 1-3 tháng trở lên).
+    holding_period_alarm = (
+        p.bucket == "sleeve"
+        and _is_open(p)
+        and holding_days is not None
+        and holding_days > SLEEVE_HOLDING_ALARM_DAYS
+    )
+
     return PositionView(
         position=p,
         market_value=market_value,
@@ -146,6 +176,7 @@ def _build_view(p: Position, today: date | None) -> PositionView:
         unrealized_pnl_pct=unrealized_pct,
         realized_pnl=realized,
         holding_days=holding_days,
+        holding_period_alarm=holding_period_alarm,
     )
 
 
@@ -215,7 +246,13 @@ def get_portfolio_snapshot(conn: duckdb.DuckDBPyConnection) -> PortfolioSnapshot
     )
 
     as_of = repo.latest_price_date()
-    positions = repo.list_positions()
+
+    # `last_close` từ price_daily là nghìn-VND (VN); entry_price user nhập là
+    # VND thật. Quy về cùng đơn vị TRƯỚC khi tính bất cứ thứ gì.
+    positions = [
+        replace(p, last_close=scale_money(p.last_close, get_price_scale(p.market)))
+        for p in repo.list_positions()
+    ]
     views = [_build_view(p, as_of) for p in positions]
 
     by_bucket: dict[str, list[PositionView]] = {b: [] for b in BUCKETS}
@@ -269,6 +306,26 @@ def get_portfolio_snapshot(conn: duckdb.DuckDBPyConnection) -> PortfolioSnapshot
             f"Danh mục có {len(markets)} thị trường ({', '.join(markets)}) — "
             "các tổng tiền đang cộng thẳng, CHƯA quy đổi tiền tệ."
         )
+
+    # Nghi nhập nhầm đơn vị: entry_price phải là VND thật (68.000), nếu user
+    # gõ theo nghìn-VND (68) thì cost basis nhỏ hơn market value ~1000 lần →
+    # P&L, cap %, entitlement sai hết. Cảnh báo chứ không tự sửa: không thể
+    # phân biệt chắc chắn "nhập nhầm" với "mã sập 99%".
+    for v in views:
+        p = v.position
+        if (
+            get_price_scale(p.market) != 1
+            and p.entry_price is not None
+            and p.last_close is not None
+            and p.entry_price > 0
+            and p.last_close / p.entry_price >= UNIT_MISMATCH_RATIO
+        ):
+            warnings.append(
+                f"{p.ticker}: giá vốn {p.entry_price:,.0f} nhỏ hơn giá thị trường "
+                f"{p.last_close:,.0f} tới {p.last_close / p.entry_price:,.0f} lần — "
+                f"nghi nhập nhầm đơn vị nghìn-VND. portfolio_position phải lưu "
+                f"VND thật (ví dụ 68000, không phải 68)."
+            )
 
     missing_px = [
         v.position.ticker

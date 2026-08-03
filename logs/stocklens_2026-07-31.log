@@ -17,3 +17,20 @@
 2026-07-31 00:59:57 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
 2026-07-31 00:59:57 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True
 2026-07-31 00:59:57 | INFO     | app.main:51 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-07-31 01:37:44 | INFO     | app.main:51 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-07-31 01:37:46 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
+2026-07-31 01:37:46 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True
+2026-07-31 01:37:47 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
+2026-07-31 01:37:47 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True
+2026-07-31 01:38:02 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
+2026-07-31 01:38:02 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True
+2026-07-31 01:38:11 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
+2026-07-31 01:38:11 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True
+2026-07-31 01:45:02 | INFO     | app.main:51 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-07-31 01:47:24 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
+2026-07-31 01:47:24 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True
+2026-07-31 01:47:35 | INFO     | app.main:51 — [api] StockLens API ready — duckdb=data/duckdb/stocklens.duckdb
+2026-07-31 01:47:39 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
+2026-07-31 01:47:39 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True
+2026-07-31 01:47:39 | WARNING  | app.storage.repositories.portfolio_repo:157 — [portfolio] sleeve_capital_ledger chưa tồn tại — entitlement=None (migration core/sleeve chưa apply)
+2026-07-31 01:47:39 | INFO     | app.services.portfolio_service:284 — [portfolio] 0 positions (core=0, sleeve=0), total_mv=0, cap=n/a, as_of=2026-07-16, migration_pending=True

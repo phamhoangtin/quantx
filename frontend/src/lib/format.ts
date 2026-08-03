@@ -107,5 +107,61 @@ export function formatNumber(
   }).format(value);
 }
 
+/**
+ * Generic thousands-grouped integer — quantity, holding days, counts. Same
+ * shape as `formatPriceVN` but named for its actual use (not a price).
+ * Null/undefined → `—`.
+ */
+export function formatInt(value: number | null | undefined): string {
+  if (isNullish(value)) return EM_DASH;
+  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(
+    Math.round(value)
+  );
+}
+
+/**
+ * Plain (unsigned) percent — for magnitudes like "share of portfolio"
+ * (e.g. `sleeve.cap_pct`), not directional returns. No forced `+`, since
+ * a proportion isn't a gain. Real minus sign if ever negative.
+ * Null/undefined → `—`.
+ */
+export function formatPercentPlain(
+  value: number | null | undefined,
+  { decimals = 2 }: { decimals?: number } = {}
+): string {
+  if (isNullish(value)) return EM_DASH;
+  const formatted = new Intl.NumberFormat("vi-VN", {
+    style: "percent",
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
+  return formatted.replace("-", MINUS_SIGN);
+}
+
+/**
+ * ISO date string (`YYYY-MM-DD`, as sent by the backend) → `dd/mm/yyyy`.
+ * Null/undefined → `—`. Does not parse/validate arbitrary date strings —
+ * backend dates only.
+ */
+export function formatDateVN(value: string | null | undefined): string {
+  if (isNullish(value) || value === "") return EM_DASH;
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return EM_DASH;
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
+}
+
+/**
+ * Boolean indicator flag (`trend_alignment_flag`, `data_quality_flag`...) →
+ * `đúng` / `sai`. Null/undefined → `—`.
+ */
+export function formatBool(value: boolean | null | undefined): string {
+  if (isNullish(value)) return EM_DASH;
+  return value ? "đúng" : "sai";
+}
+
 /** Shared null/missing placeholder, exported for non-numeric fields too. */
 export { EM_DASH };

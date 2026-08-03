@@ -64,6 +64,19 @@ Border `1px`, radius `8px` (card `12px`), shadow chỉ dùng cho popover/dialog.
 - Điểm: số nguyên
 - Null/thiếu data: `—` (em dash), KHÔNG hiện `0` hay `N/A`
 
+> **⚠️ NỢ KỸ THUẬT — formatter chưa phân biệt tiền tệ.** `lib/format.ts` hiện áp quy ước VN
+> (dấu chấm phân nhóm nghìn, hậu tố `nghìn`/`triệu`/`tỷ`) cho **mọi** giá trị tiền, bất kể
+> `market`. Đúng khi danh mục chỉ có VN — **sai ngay khi mở US/HK/SG/JP**: `5.000` USD sẽ đọc
+> thành 5 nghìn VND, và `tỷ` là đơn vị vô nghĩa với USD.
+>
+> Hiện chưa im lặng sai: `GET /api/portfolio` trả `warnings[]` cảnh báo khi danh mục trộn nhiều
+> thị trường và FE có render. Nhưng trước khi backfill Phase 3 (US/HK/SG), phải làm:
+> - formatter nhận `market` (hoặc currency code) → chọn locale + ký hiệu + hậu tố đúng
+> - quyết định có quy đổi về 1 base currency hay hiển thị tách theo từng thị trường
+>   (**quy đổi cần tỷ giá — backend phải cấp, FE tuyệt đối không tự bịa tỷ giá**)
+>
+> Ai mở màn hình đa thị trường mà chưa xử lý mục này thì dừng lại làm trước.
+
 ---
 
 ## 3. Bảy màn hình
@@ -180,10 +193,36 @@ compensating control thay cho bức tường vật lý không tồn tại.
 2. **Cap live.** `sleeve_MV / total_MV` hiện thường trực cạnh ngưỡng 10% (trần cứng 15%). Vượt →
    cảnh báo đỏ nổi bật. FE không chặn được (moomoo mới là chỗ khớp lệnh) nhưng phải làm cho việc
    vượt cap *không êm*.
-3. **Entitlement check.** Nếu `sleeve_MV > sleeve_entitlement` → cờ đỏ "đã bơm vốn core sang
-   sleeve". Đây là lúc luật nạp bất đối xứng bị phá.
+3. **Entitlement check.** Nếu `sleeve_cost_basis > sleeve_entitlement` → cờ đỏ "đã bơm vốn core
+   sang sleeve". Đây là lúc luật nạp bất đối xứng bị phá.
+
+   > **Cap và entitlement là hai thước đo khác nhau, cố ý dùng hai mẫu số khác nhau:**
+   > **cap** đo *exposure* → mẫu số là **`sleeve_MV`** (sleeve phình vì lãi vẫn là exposure thật).
+   > **entitlement** đo *funding* → mẫu số là **`sleeve_cost_basis`** (vốn thực sự deploy vào
+   > position sleeve đang mở). Dùng MV cho entitlement sẽ báo breach oan mỗi khi sleeve lãi —
+   > lãi chưa chốt không phải là tiền được cấp thêm.
+   >
+   > `entitlement_breach` **do backend tính sẵn** và trả trong `GET /api/portfolio`. FE render
+   > boolean đó, KHÔNG tự so lại (§0.1).
+   >
+   > Công thức entitlement (quyết định 2026-07-31, hướng (a)):
+   > ```text
+   > sleeve_entitlement = SUM(sleeve_capital_ledger.amount)              -- vốn ngoại sinh
+   >                    + realized_pnl(position sleeve status='closed')  -- tính on-the-fly
+   > ```
+   > Ledger chỉ còn 2 `event_type`: `alloc`, `external_deposit`. `sleeve_realized_pnl` **không
+   > còn** là event_type — nó suy ra được từ `portfolio_position`, ghi thêm vào ledger là
+   > double-source, hai nguồn lệch nhau lúc nào không biết. Chi tiết: AGENTS.md decision table.
 4. **Holding-period alarm cho sleeve.** Sleeve là swing 1–4 tuần. Quá 40 ngày chưa thoát →
    cảnh báo "đây là bag, không phải swing nữa". Đây là sleeve creep ở cấp một vị thế.
+
+   > **Ngưỡng nằm ở BACKEND, không phải FE** (chốt 2026-08-03). `SLEEVE_HOLDING_ALARM_DAYS = 40`
+   > trong [app/core/constants.py](app/core/constants.py); `GET /api/portfolio` trả sẵn
+   > `holding_period_alarm: bool` cho từng position (điều kiện: `bucket='sleeve'` **và** position
+   > đang mở **và** `holding_days > 40`). FE chỉ render cờ đó — **không** tự so `holding_days > 40`.
+   >
+   > Lý do: ngưỡng nghiệp vụ để 2 nơi là double-source, y hệt vụ `sleeve_realized_pnl` ở mục 3.
+   > Sửa ngưỡng ở backend mà FE vẫn giữ số cũ thì màn hình nói dối mà không ai biết.
 5. **Reclassification log.** Đổi bucket sleeve→core phải nhập lý do và hiện thành log có ngày.
    Mục đích không phải chặn — mà để người dùng *nhìn thấy pattern né stop của chính mình*.
 
@@ -200,18 +239,59 @@ compensating control thay cho bức tường vật lý không tồn tại.
 Đặt tại `components/stocklens/`, tất cả nhận data đã format từ server, không tự fetch:
 
 ```
-ScoreBadge          composite + recommendation → pill + số
-AttributionRow      1 component: state/tên/lane/giá trị/ngưỡng/điểm
-AttributionList     8 rows + tổng
-FilterBanner        pass (xanh) | fail (đỏ + danh sách)
-IndicatorGroup      collapsible, header có giá trị đại diện
-IndicatorCell       nhãn + giá trị + percentile
-GlossaryPopover     đọc docs/indicators/*.md
-BucketBadge         core | sleeve
-PnLSplit            2 dòng core/sleeve
-CapMeter            sleeve % vs cap, đỏ khi vượt
-PriceChart          lightweight-charts wrapper
+ScoreBadge          composite + recommendation → pill + số — CHƯA build (attribution/scorer
+                    v2 đang redesign, xem AttributionPlaceholder bên dưới)
+AttributionRow      1 component: state/tên/lane/giá trị/ngưỡng/điểm — CHƯA build, lý do như trên
+AttributionList     8 rows + tổng — CHƯA build, lý do như trên
+FilterBanner        pass (xanh) | fail (đỏ + danh sách) — CHƯA build
+AttributionPlaceholder  placeholder tạm thời thay ScoreBadge/AttributionList/FilterBanner —
+                    1 dòng chữ mờ "Attribution — chờ scorer v2", không đọc `score_components`
+IndicatorGroup      collapsible (`<details>/<summary>`, không cần JS), header có giá trị đại
+                    diện — nhận 1 nhóm từ `lib/stock/indicator-groups.ts` + raw `indicators` dict
+IndicatorCell       nhãn (nút mở GlossaryPopover) + giá trị đã format + percentile (nếu có)
+GlossaryPopover     `'use client'` — chỉ phần trigger/portal; đọc `docs/indicators/*.md` được
+                    `lib/glossary.ts` (server-only, `node:fs`) resolve sẵn rồi truyền vào qua
+                    props. File thiếu → "Chưa có giải thích cho chỉ báo này", không crash.
+                    Đóng bằng Esc/click-outside miễn phí từ Radix Popover.
+RecommendationPill  BUY → positive, WATCH → warning, còn lại (kể cả null) → pill trung tính —
+                    CỐ Ý không có style AVOID riêng. Dùng chung Today + Stock Detail header.
+SignalCard          1 card tín hiệu Today — ticker/tên/giá tại `price_date`/composite/pill,
+                    cả card là `<Link>` tới `/stock/[ticker]`
+StockHeader         header Stock Detail — hiện 2 mốc `as_of` TÁCH BIỆT (giá vs chỉ báo, có
+                    thể lệch ~2 tháng), pill/composite đọc từ `/signal` (null → "—", không bịa AVOID)
+PriceChart          `'use client'` (chart canvas không SSR được) — candlestick + volume,
+                    lightweight-charts v5 (`chart.addSeries(CandlestickSeries/HistogramSeries, ...)`),
+                    dùng `open/high/low/close` RAW từ `/prices`, KHÔNG dùng `adj_close`. Nhận
+                    `bars` đã fetch server-side qua props — biên client thu nhỏ tối đa.
+BucketBadge         core | sleeve — nhận `bucket: string` ở boundary (không tin type `Bucket`
+                    tĩnh của caller), tự check lại bằng `isKnownBucket()` (`lib/portfolio/bucket.ts`),
+                    giá trị lạ → `—` chứ không in raw string. `PortfolioPosition.bucket` giờ
+                    là union `Bucket` (fix 2026-08-03) nhưng union bị erase lúc runtime — đây là
+                    lớp phòng thủ thật, không phải chỉ dựa vào type.
+PnLSplit            2 dòng core/sleeve, không bao giờ chỉ hiện tổng gộp — nhận
+                    `PortfolioBucketSummary | undefined` cho từng bucket (map có thể thiếu key)
+CapMeter            sleeve % vs cap 10%/15%, đỏ khi vượt — nhận `capPct` + `capStatus`
+                    (server-computed, KHÔNG tự suy ra ok/warn/breach từ capPct)
+EntitlementPanel    entitlement/headroom/breach + breakdown `entitlement_sources` — nhận
+                    `PortfolioSleeveSummary`, render `entitlement_breach` boolean, không tự so lại
+MigrationBanner     banner khi `schema_status.migration_pending` — render `schema_status.notes`
+                    nguyên văn từ backend, không tự diễn giải thêm
+PositionsTable      bảng vị thế đầy đủ — `<table>` overflow-x-auto ở `md+`, stack card dưới `md`
+HoldingPeriodAlarm  cảnh báo "bag, không phải swing nữa" — nhận thẳng `holding_period_alarm:
+                    boolean` từ `GET /api/portfolio` (server-computed) và render, KHÔNG tự so
+                    `holding_days > 40`. Ngưỡng `SLEEVE_HOLDING_ALARM_DAYS = 40` nằm ở
+                    `app/core/constants.py` (backend), không còn hằng số nào ở FE nữa.
 ```
+
+`WarningsBanner` (render `warnings: string[]`) và `ErrorState`/`EmptyState` dùng chung nằm ở
+`components/shared/`, không phải `components/stocklens/` — chúng không gắn với type nghiệp vụ
+nào (Portfolio, Stock...), chỉ nhận string/props generic nên không thuộc component contract này.
+
+`lib/stock/indicator-groups.ts` — config 6 nhóm (Xu hướng/Động lượng/Biến động/Khối lượng/
+Sức mạnh tương đối/Rủi ro & chất lượng), khớp nhóm cột trong
+`app/storage/repositories/indicator_repo.py` (Returns+RS gộp 1 nhóm, Dividend gộp vào Risk vì
+chỉ 3 cột và chỉ áp dụng variant `income`). Đây là config hiển thị (nhãn, chọn formatter nào)
+— không phải business logic.
 
 Giá trị `null` → `—`. Loading → skeleton, không spinner. Empty state → nói việc cần làm, không
 xin lỗi.
@@ -221,14 +301,29 @@ xin lỗi.
 ## 7. API endpoints cần (nếu chưa có, báo trước khi tự tạo)
 
 ```
-GET /api/signals/today?market=VN&rec=BUY,WATCH
-GET /api/stock/{ticker}                    → symbol + giá mới nhất
-GET /api/stock/{ticker}/signal?date=       → signal_daily + score_components
-GET /api/stock/{ticker}/indicators?date=   → indicator_daily 1 row + percentile
-GET /api/stock/{ticker}/prices?from=&to=   → OHLCV cho chart
-GET /api/portfolio                         → positions + bucket + P&L split + cap + entitlement
-GET /api/backtest/runs
+✅ GET /api/signals/today?market=VN&rec=BUY,WATCH&date=
+✅ GET /api/stock/{ticker}                    → symbol + giá mới nhất (404 nếu không có mã)
+✅ GET /api/stock/{ticker}/signal?date=       → signal_daily + score_components
+✅ GET /api/stock/{ticker}/indicators?date=   → indicator_daily 1 row + percentile
+✅ GET /api/stock/{ticker}/prices?from=&to=   → OHLCV cho chart
+✅ GET /api/portfolio                         → positions + bucket + P&L split + cap + entitlement
+⬜ GET /api/backtest/runs                     → CHƯA BUILD
+⬜ watchlist, Q&A                             → CHƯA CÓ SPEC ENDPOINT
 ```
+
+**Quy ước chung của mọi endpoint có tham số ngày:** thiếu `date`, hoặc `date` không có dữ liệu,
+thì backend **lùi về phiên gần nhất** và trả kèm `as_of` (ngày thực dùng) + `requested_date`
+(ngày caller hỏi) + `warnings[]`. FE **phải hiện `as_of`** — không được ngầm hiểu là hôm nay.
+
+**`/api/signals/today` trả kèm giá** (thêm 2026-08-03): `close`, `prev_close`, `change_pct`,
+`price_date`. Giá gắn với **chính `signal_date`**, KHÔNG phải giá mới nhất — card mô tả phiên đó,
+trộn giá hôm nay vào điểm của phiên cũ là đọc sai. FE phải ghi nhãn rõ để người dùng không tưởng
+đây là giá realtime.
+
+> **Cảnh báo lệch ngày `as_of`:** `price_daily` chạy tới 2026-07-16 nhưng `indicator_daily` đang
+> **freeze @2026-05-07**. Nên `/stock/{ticker}` (giá) và `/stock/{ticker}/indicators` trả hai
+> `as_of` **khác nhau ~2 tháng**. Màn stock detail phải hiện **cả hai mốc, ghi rõ mốc nào của cái
+> gì** — gộp làm một là nói với người dùng rằng chỉ báo được tính trên giá hôm nay, điều đó sai.
 
 FE **không** được tự thêm logic bù cho endpoint thiếu. Thiếu → dừng, báo, chờ backend.
 

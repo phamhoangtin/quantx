@@ -45,6 +45,9 @@ class PositionOut(BaseModel):
     unrealized_pnl_pct: float | None
     realized_pnl: float | None
     holding_days: int | None
+    # Sleeve giữ quá SLEEVE_HOLDING_ALARM_DAYS mà chưa thoát → "bag, không phải swing".
+    # Tính ở backend để FE không phải giữ ngưỡng nghiệp vụ.
+    holding_period_alarm: bool
 
 
 class BucketTotalsOut(BaseModel):
@@ -113,6 +116,7 @@ def _position_out(v: PositionView) -> PositionOut:
         unrealized_pnl_pct=v.unrealized_pnl_pct,
         realized_pnl=v.realized_pnl,
         holding_days=v.holding_days,
+        holding_period_alarm=v.holding_period_alarm,
     )
 
 

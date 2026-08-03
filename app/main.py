@@ -17,7 +17,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import portfolio
+from app.api.routes import portfolio, signals, stock
 from app.core.config import settings
 from app.core.logging import logger
 
@@ -43,6 +43,8 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(portfolio.router, prefix="/api")
+    app.include_router(signals.router, prefix="/api")
+    app.include_router(stock.router, prefix="/api")
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict[str, str]:
