@@ -17,14 +17,14 @@ Mỗi sáng 07:00 SGT, hệ thống tự động:
 3. Score: swing + position → composite (sau khi qua hard filters).
 4. Tính Hurst on-demand cho BUY/WATCH list.
 5. Gửi Telegram top N tín hiệu kèm giải thích tiếng Việt.
-6. Cập nhật Streamlit dashboard.
+6. Cập nhật dashboard Next.js (đọc qua FastAPI `/api`).
 
 LLM **chỉ ở presentation layer**. Signal engine luôn rule-based, deterministic.
 
 ## Repo scope
 
-- **Bỏ qua khi scan**: `learning_indicator/` — sandbox để học chỉ báo, KHÔNG phải production code. `data/`, `logs/`, `__pycache__/`, `.venv_quantx/` cũng bỏ qua.
-- **Production code** chỉ ở `app/`, `scripts/`, `tests/`, `docs/`.
+- **Bỏ qua khi scan**: `learning_indicator/` — sandbox để học chỉ báo, KHÔNG phải production code. `data/`, `logs/`, `__pycache__/`, `.venv_quantx/`, `frontend/node_modules/`, `frontend/.next/` cũng bỏ qua.
+- **Production code** chỉ ở `app/`, `scripts/`, `tests/`, `docs/` (backend) và `frontend/src/` (UI).
 
 ---
 
@@ -41,7 +41,8 @@ LLM **chỉ ở presentation layer**. Signal engine luôn rule-based, determinis
 | Scheduler | APScheduler | |
 | LLM | Anthropic Claude API | Default `claude-sonnet-4-20250514` |
 | Notification | `python-telegram-bot` | |
-| UI | Streamlit (MVP) | Streamlit pages dưới `app/ui/pages/` |
+| Serving layer | FastAPI | REST base path `/api` — `app/main.py`, routes `app/api/routes/` |
+| UI | Next.js (App Router) + Tailwind + shadcn/ui | `frontend/` — **Streamlit đã gỡ bỏ 2026-08-03** |
 | Config | `pydantic-settings` | `.env` → `app/core/config.py` |
 | Retry | `tenacity` | Bắt buộc cho mọi provider call |
 | Logging | `loguru` | KHÔNG dùng `print()` |
@@ -397,9 +398,9 @@ python scripts/morning_report.py
 Dev:
 
 ```bash
-streamlit run app/ui/streamlit_app.py
-uvicorn app.main:app --reload
-pytest tests/ -v
+uvicorn app.main:app --reload        # backend :8000
+cd frontend && npm run dev           # frontend :3000
+pytest tests/ -v                     # LƯU Ý: hiện 0 test — xem TASKS.md
 ```
 
 ---

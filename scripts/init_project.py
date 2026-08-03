@@ -23,8 +23,6 @@ FOLDERS = [
     "app/backtesting",
     "app/agents/prompt_templates",
     "app/services",
-    "app/ui/pages",
-    "app/ui/components",
     "data/duckdb",
     "data/raw/prices/vn",
     "data/raw/prices/global",
@@ -1100,7 +1098,6 @@ for pkg in [
     "app/backtesting/__init__.py",
     "app/agents/__init__.py",
     "app/services/__init__.py",
-    "app/ui/__init__.py",
     "tests/__init__.py",
     "tests/test_providers/__init__.py",
     "tests/test_features/__init__.py",
@@ -1113,8 +1110,6 @@ for pkg in [
 STUBS = {
     "app/api/dependencies.py":                    "# DB session, auth stubs\n",
     "app/api/routes/signals.py":                  "# GET /signals/daily, /signals/{ticker}\n",
-    "app/api/routes/market_data.py":              "# GET /prices, /dividends, /events\n",
-    "app/api/routes/analysis.py":                 "# GET /analysis/{ticker}\n",
     "app/api/routes/backtest.py":                 "# POST /backtest/run\n",
     "app/api/routes/portfolio.py":                "# GET/POST /portfolio\n",
     "app/providers/vn/cafef_provider.py":         "# CafeF scraper — fallback price\n",
@@ -1140,29 +1135,14 @@ STUBS = {
     "app/agents/report_writer.py":                "# Generate morning Telegram report\n",
     "app/agents/qa_agent.py":                     "# Text-to-SQL Q&A over DuckDB\n",
     "app/services/signal_service.py":             "# Orchestrate: features -> score -> save\n",
-    "app/services/market_data_service.py":        "# Unified data access across providers\n",
     "app/services/backtest_service.py":           "# Run backtest + store results\n",
     "app/services/notification_service.py":       "# Telegram bot sender\n",
     "app/services/market_config_service.py":      "# Manage risk-free rate, benchmarks\n",
-    "app/ui/streamlit_app.py":                    "# Streamlit multi-page entry\n",
-    "app/ui/pages/01_morning_feed.py":            "# Signal feed + filter pills\n",
-    "app/ui/pages/02_stock_detail.py":            "# Candlestick + indicators + events\n",
-    "app/ui/pages/03_backtest.py":                "# Equity curve + trade table\n",
-    "app/ui/pages/04_portfolio.py":               "# Portfolio tracker\n",
-    "app/ui/components/signal_card.py":           "# Reusable signal card widget\n",
-    "app/ui/components/candlestick.py":           "# Plotly candlestick wrapper\n",
-    "app/ui/components/indicator_bar.py":         "# Score breakdown bar chart\n",
     "scripts/sync_prices_vn.py":                  "# python scripts/sync_prices_vn.py\n",
     "scripts/sync_prices_global.py":              "# python scripts/sync_prices_global.py\n",
     "scripts/calc_indicators.py":                 "# python scripts/calc_indicators.py\n",
     "scripts/run_scoring.py":                     "# python scripts/run_scoring.py\n",
     "scripts/backfill_history.py":                "# python scripts/backfill_history.py --years 10\n",
-    "tests/test_providers/test_vnstock.py":       "# pytest\n",
-    "tests/test_providers/test_yfinance.py":      "# pytest\n",
-    "tests/test_features/test_momentum.py":       "# pytest\n",
-    "tests/test_features/test_rs.py":             "# pytest\n",
-    "tests/test_scoring/test_composite.py":       "# pytest\n",
-    "tests/test_agents/test_explainer.py":        "# pytest\n",
     "docs/architecture.md":                       "",
     "docs/roadmap.md":                            "",
     "docs/data_dictionary.md":                    "",
@@ -1201,7 +1181,7 @@ def create_structure() -> None:
     print("  2.  pip install -r requirements.txt")
     print("  3.  python app/storage/schema.py          # init DB")
     print("  4.  python scripts/backfill_history.py --market VN --years 10")
-    print("  5.  streamlit run app/ui/streamlit_app.py")
+    print("  5.  uvicorn app.main:app --reload    # UI là Next.js riêng, xem frontend/")
 
 
 if __name__ == "__main__":

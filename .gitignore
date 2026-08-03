@@ -1,5 +1,34 @@
+# ===== Python =====
 .venv*
-.vscode/*
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
 
-# Local DuckDB databases
+# ===== Editor =====
+.vscode/*
+.idea/
+
+# ===== Secrets =====
+.env
+.env.local
+
+# ===== Data (local, không commit) =====
 data/duckdb/*.duckdb
+data/duckdb/*.duckdb.wal
+data/raw/
+
+# ===== Logs (runtime artifact) =====
+logs/*
+!logs/.gitkeep
+
+# ===== Frontend (Next.js) =====
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env*.local
+frontend/next-env.d.ts
+
+# ===== OS =====
+.DS_Store

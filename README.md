@@ -5,7 +5,7 @@ market (HOSE/HNX/UPCOM) and selected global markets (US/HK/SG/JP) using determin
 rule-based technical scoring, with LLM-generated Vietnamese explanations on top.
 
 Pipeline: `vnstock` / `moomoo` / `yfinance` → DuckDB → `pandas-ta` indicators → swing + position
-scoring → composite score → Telegram morning report + Streamlit dashboard.
+scoring → composite score → FastAPI serving layer → Next.js dashboard (+ Telegram morning report).
 
 ## Quick start
 
@@ -14,6 +14,13 @@ cp .env.example .env       # fill in ANTHROPIC_API_KEY, VNSTOCK_API_KEY, TELEGRA
 .venv_quantx/bin/pip install -r requirements.txt
 python scripts/init_db.py
 python scripts/backfill_history.py --market VN --years 10
+```
+
+Dev — backend và frontend chạy song song:
+
+```bash
+uvicorn app.main:app --reload        # REST API tại :8000, base path /api
+cd frontend && npm run dev           # Next.js tại :3000
 ```
 
 ## Documentation

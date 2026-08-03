@@ -46,7 +46,7 @@
 └──────────────────────────┬──────────────────────────┘
                            ↓
 ┌─────────────────────────────────────────────────────┐
-│  6. OUTPUT          Telegram + Streamlit dashboard   │
+│  6. OUTPUT          FastAPI /api → Next.js + Telegram│
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -205,13 +205,28 @@ app/agents/
 - Format: Markdown, bold tickers, bullet points
 - Module: `app/services/notification_service.py`
 
-### 6b. Streamlit dashboard
+### 6b. Serving layer + dashboard
+
+**Streamlit đã gỡ bỏ 2026-08-03** (`app/ui/` xoá hẳn). UI là Next.js app riêng, đọc dữ liệu
+qua REST — backend không còn render UI.
+
 ```
-app/ui/pages/
-├── 01_morning_feed.py    # Signal cards + filter pills (BUY/WATCH/VN/US)
-├── 02_stock_detail.py    # Candlestick + indicators + Memory Tracker events
-├── 03_backtest.py        # Equity curve + trade log + metrics
-└── 04_portfolio.py       # Portfolio tracker + P&L
+app/api/routes/            # FastAPI, base path /api
+├── symbols.py             # GET /symbols?q=          — search ticker/tên
+├── stock.py               # GET /stock/{ticker} + /prices /indicators /signal
+├── signals.py             # GET /signals/today
+├── watchlist.py           # GET|POST /watchlist, DELETE /watchlist/{ticker}
+├── portfolio.py           # GET /portfolio, POST /portfolio/positions
+└── backtest.py            # GET /backtest/runs, /runs/{id}
+
+frontend/src/app/          # Next.js App Router
+├── page.tsx               # Morning feed — signal cards
+├── stock/[ticker]/        # Chart + indicator groups + score breakdown
+├── watchlist/             # Theo dõi + gợi ý cohort BUY/WATCH
+├── portfolio/             # P&L core/sleeve, cap meter, entitlement
+├── backtest/              # Bảng A/B run
+├── ask/                   # PLACEHOLDER — chờ endpoint Q&A
+└── settings/              # PLACEHOLDER
 ```
 
 ---
@@ -291,9 +306,9 @@ User input (tiếng Việt hoặc English)
 - LLM explanation layer
 
 ### Phase 4 — Dashboard (Tuần 9–12)
-- Streamlit: Morning Feed page
-- Streamlit: Stock Detail page (candlestick + Memory Tracker)
-- Streamlit: Backtest results page
+- Next.js: Morning Feed page
+- Next.js: Stock Detail page (candlestick + Memory Tracker)
+- Next.js: Backtest results page
 - LLM Q&A interface
 
 ### Phase 5 — Portfolio & Refinement (Tuần 13+)

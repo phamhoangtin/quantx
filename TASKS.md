@@ -5,7 +5,37 @@
 
 ---
 
-## Session 2026-08-03 — serving layer + 4 màn frontend
+## Session 2026-08-03 (b) — dọn dẹp trước khi bắt đầu Phase D
+
+**Gỡ Streamlit hoàn toàn.** `app/ui/` xoá hẳn (10 file — trong đó 6 file là stub 1 dòng,
+chỉ `01_morning_feed.py` có code thật nhưng đã bị `frontend/src/app/page.tsx` thay).
+`streamlit` + `plotly` gỡ khỏi `requirements.txt`. `scripts/init_project.py` cũng gỡ
+phần sinh `app/ui/` để chạy lại không hồi sinh code chết.
+
+**Xoá scaffold rỗng đội lốt "đã xong"** — file 1-dòng-comment do `init_project.py` sinh, chưa
+bao giờ có code, không file nào được import:
+- `app/api/routes/analysis.py`, `market_data.py` (không wire vào `main.py`; `stock.py` đã phục vụ)
+- `app/services/market_data_service.py` (đã bị `stock_service` thay)
+- 7 file `tests/test_*.py` — **cả 7 đều 0 byte**, khiến `pytest` báo xanh với 0 test
+
+**Gỡ dependency không dùng**: `sqlalchemy` (AGENTS chốt DuckDB không PostgreSQL),
+`redis` + `psycopg2` (nằm trong Out of scope).
+
+**Sửa 2 claim SAI trong doc này:**
+1. Mục "Agents (LLM)" đánh `[x]` — thực tế cả 5 file agent là stub rỗng, tầng LLM chưa tồn tại.
+2. P0 frozen guard ghi "Unit-tested" — không có test nào.
+
+**⚠️ Test coverage = 0.** `pytest tests/ --collect-only` → *no tests collected*. Trước khi
+redesign scorer (Phase D) nên có test cho `risk.py` frozen guard + `risk_filter.py` + scoring,
+vì đó là phần sắp sửa nhiều nhất.
+
+**Còn rỗng nhưng CỐ Ý GIỮ** (entry-point tương lai có tên trong cron table AGENTS.md):
+`scripts/morning_report.py`, `scripts/sync_prices_global.py`, `app/ingestion/scheduler.py`,
+`app/services/notification_service.py`, `app/agents/*.py`. Tất cả đã đánh `[ ]` đúng trạng thái.
+
+---
+
+## Session 2026-08-03 (a) — serving layer + 4 màn frontend
 
 **Migration core/sleeve ĐÃ APPLY trên DB thật** (verify: `portfolio_position.bucket`,
 `sleeve_capital_ledger`, `position_reclassification_log` đều tồn tại). Cổng "chờ review schema"
@@ -34,8 +64,8 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 
 ## Current state
 
-- **Phase**: 2.6 ✅ (OOS A/B validation + scorer research HỘI TỤ) → **Phase D redesign scorer** (chờ chốt định vị) + **Portfolio core/sleeve** (chờ review schema).
-- **Last session**: 2026-07-17
+- **Phase**: 2.6 ✅ (OOS A/B validation + scorer research HỘI TỤ) → **Phase D redesign scorer** (chờ chốt định vị). Portfolio core/sleeve: schema ĐÃ apply, service/repo/API xong, UI còn thiếu đóng/sửa vị thế + reclassify.
+- **Last session**: 2026-08-03
 - **Đang làm**: Xong toàn bộ validation scorer (kết luận: scorer binary cũ yếu; **v2 = z-score DIST+LOWVOL là defensive/quality factor thật, validated 7 năm/4 regime**). Đã build P0 frozen guard + doc+schema core/sleeve. Đang đứng ở 2 cổng quyết định của user.
 
 **Kết quả validation (chi tiết đầy đủ 16 phần: [docs/ab_testing_context.md](docs/ab_testing_context.md)):**
@@ -44,7 +74,7 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 - Scripts research: `analyze_ic.py`, `factor_combine.py`, `regime_ic.py`, `prototype_v2.py`, `survivorship_a2.py`.
 
 **Đã build session này:**
-- ✅ **P0 frozen guard** — fold vào `data_quality_flag` ([app/features/risk.py](app/features/risk.py)): loại mã ≥3/5 phiên volume=0 hoặc ≥4/5 phiên giá đứng. Unit-tested. (Có hiệu lực khi recompute indicator.)
+- ✅ **P0 frozen guard** — fold vào `data_quality_flag` ([app/features/risk.py](app/features/risk.py)): loại mã ≥3/5 phiên volume=0 hoặc ≥4/5 phiên giá đứng. (Có hiệu lực khi recompute indicator.) **⚠️ CHƯA có unit test** — bản ghi cũ ghi "Unit-tested" là SAI, đã sửa 2026-08-03.
 - ✅ **Core/sleeve doc+schema** — [AGENTS.md](AGENTS.md) section + [schema.py](app/storage/schema.py) (bucket col + `sleeve_capital_ledger` + `position_reclassification_log` + `_alter_portfolio_position`). Verified in-memory. **CHƯA apply lên DB thật** (chờ review). Service/repo/UI CHƯA build.
 
 **⏸ 2 CỔNG QUYẾT ĐỊNH đang chờ user:**
@@ -106,12 +136,15 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 ### Scripts
 - [x] `calc_indicators.py` — warmup 400d, idempotent, rs_rank pass cuối
 - [x] `run_scoring.py` — composite scoring → `signal_daily`
-- [x] `morning_report.py` — cron entry point
+- [ ] `morning_report.py` — **file 1 dòng comment, CHƯA build** (cron 07:00 không chạy được)
 
-### Agents (LLM)
-- [x] `base_agent.py` — Anthropic client wrapper
-- [x] `explainer.py`, `news_tagger.py`, `report_writer.py`, `qa_agent.py` — file đã tồn tại (chưa verify chạy được)
-- [x] Prompt templates × 4 trong `app/agents/prompt_templates/`
+### Agents (LLM) — ⚠️ CHƯA BUILD (sửa 2026-08-03)
+> Bản ghi cũ đánh `[x]` là SAI: cả 5 file đều là scaffold 1-dòng-comment, 0 dòng code.
+> Toàn bộ tầng LLM chưa tồn tại — kéo theo `signal_daily.llm_explanation` luôn NULL.
+
+- [ ] `base_agent.py` — Anthropic client wrapper (stub rỗng)
+- [ ] `explainer.py`, `news_tagger.py`, `report_writer.py`, `qa_agent.py` (stub rỗng)
+- [x] Prompt templates × 4 trong `app/agents/prompt_templates/` — cái này có thật
 
 ### Session 2026-05-08
 - [x] Upgrade vnstock 3.5.1 → 4.0.2 (vnai 2.4.6 → 2.4.8) — fix `'data'` KeyError
@@ -188,7 +221,7 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 - [ ] Chạy `run_scoring.py` full → expect ~1,538 signals/ngày, breakdown JSON đầy đủ
 - [ ] Verify `screener.py` trả ra top BUY/WATCH list hợp lý — filter pass/fail count phải có log
 - [ ] Sanity check 10 BUY signals đầu tiên: variant đúng, hard filter logic đúng, score_components đầy đủ
-- [ ] Update UI page `app/ui/pages/01_morning_feed.py` — đổi `max_rs_rank` keyword → `min_rs_rank_6m` (semantics đã flip).
+- [x] ~~Update UI page `app/ui/pages/01_morning_feed.py`~~ — moot: Streamlit đã gỡ 2026-08-03, `screener.py` giờ chỉ có FastAPI gọi.
 
 ---
 
@@ -266,22 +299,27 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 - [ ] Test `explainer.py` với indicator dict + `score_components` + `hurst_confidence` thực
 - [ ] Test `report_writer.py` → render Telegram Markdown
 - [ ] Wire `news_tagger.py` (cần news source trước)
-- [ ] Wire `qa_agent.py` vào Streamlit chat
+- [ ] Wire `qa_agent.py` — cần endpoint `POST /api/ask` trước; màn `frontend/src/app/ask/` đang là placeholder
 
 ---
 
 ### Notification
 
-- [ ] `app/services/notification_service.py` — Telegram sender
+- [ ] `app/services/notification_service.py` — Telegram sender (stub 1 dòng)
 
 ---
 
-### UI (Streamlit)
+### UI (Next.js — `frontend/`)
 
-- [ ] `01_morning_feed.py` — top signals view, hiển thị filter pass/fail count
-- [ ] `02_stock_detail.py` — chart + indicators + LLM explain + **Hurst on-demand button** (compute nếu chưa có cache)
-- [ ] `03_backtest.py` — vectorbt UI
-- [ ] `04_portfolio.py` — danh mục cá nhân
+> **Streamlit gỡ bỏ 2026-08-03**, `app/ui/` xoá hẳn. Mọi UI mới làm ở `frontend/src/app/`,
+> lấy dữ liệu qua REST `/api`, KHÔNG query DuckDB trực tiếp.
+
+Đã có: morning feed (`page.tsx`), stock detail, watchlist, portfolio, backtest.
+
+- [ ] Stock detail: nút **Hurst on-demand** + hiển thị LLM explain (chờ Phase 2.5 + agents)
+- [ ] Backtest: vẽ equity curve — endpoint `/api/backtest/runs/{id}` đã có, FE chưa gọi
+- [ ] Portfolio: đóng/sửa vị thế, reclassify bucket (hiện chỉ tạo mới được)
+- [ ] `ask/` + `settings/` — đang là placeholder `EmptyState`
 
 ---
 

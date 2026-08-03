@@ -21,7 +21,6 @@ vectorbt                   # vectorized, fast — replaces backtrader
 
 # ===== Database =====
 duckdb                     # primary DB (embedded, no server)
-sqlalchemy                 # ORM for future migration to PostgreSQL
 
 # ===== Scheduler =====
 apscheduler                # cron jobs: sync prices, calc indicators, morning report
@@ -39,8 +38,7 @@ beautifulsoup4             # CafeF news scraper
 feedparser                 # Reuters/CafeF RSS parser
 
 # ===== UI =====
-streamlit
-plotly
+# Frontend là Next.js riêng (frontend/) — backend chỉ phục vụ REST, không có UI Python.
 
 # ===== Config =====
 python-dotenv              # fallback .env loader
@@ -54,6 +52,3 @@ ipython
 jupyter
 pytest
 pytest-asyncio
-
-redis        
-psycopg2    
