@@ -200,9 +200,15 @@ export interface StockSignalData {
   ticker: string;
   signal_date: string;
   market: string | null;
-  swing_score: number | null;
-  position_score: number | null;
-  composite_score: number | null;
+  /**
+   * Điểm ở endpoint này là **chuỗi** (`"25.00"`), không phải số: route
+   * pass-through nguyên trạng dict của `SignalRepository.get_asof`, mà DuckDB
+   * DECIMAL → `Decimal` → JSON string. Khác với `/api/signals/today` (trả số).
+   * Dùng `formatScore()` — nó nhận cả hai kiểu.
+   */
+  swing_score: number | string | null;
+  position_score: number | string | null;
+  composite_score: number | string | null;
   recommendation: string | null;
   score_components: Record<string, unknown>;
   llm_explanation: string | null;

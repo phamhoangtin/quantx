@@ -20,13 +20,29 @@ function isNullish(value: unknown): value is null | undefined {
 }
 
 /**
- * VN price, e.g. `118.400` — dot thousands separator, no decimals.
- * Null/undefined → `—`.
+ * Đơn vị hiển thị giá VN — **nghìn đồng**.
+ *
+ * Backend luôn trả VND thật (serving layer đã nhân `PRICE_SCALE`, xem
+ * `app/services/units.py`); UI chia lại cho 1000 vì đó là cách người Việt đọc
+ * bảng giá: `18000` → `18`, `71600` → `71,6`.
+ *
+ * Đây là quy ước TRÌNH BÀY, không phải business logic (front_end.md §0.1):
+ * giá trị đã chia chỉ đi thẳng ra string, không có phép tính nào ăn theo nó.
+ * Mọi so sánh/ngưỡng vẫn làm ở backend trên VND thật.
+ */
+export const VN_PRICE_UNIT = 1000;
+
+/** Nhãn đơn vị đi kèm khi hiển thị giá — dùng cho caption/tooltip. */
+export const VN_PRICE_UNIT_LABEL = "nghìn đ";
+
+/**
+ * VN price theo đơn vị nghìn đồng, e.g. `118,4` — dấu phẩy thập phân, tối đa
+ * 2 chữ số (bước giá VN nhỏ nhất là 10đ = 0,01 nghìn). Null/undefined → `—`.
  */
 export function formatPriceVN(value: number | null | undefined): string {
   if (isNullish(value)) return EM_DASH;
-  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(
-    value
+  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(
+    value / VN_PRICE_UNIT
   );
 }
 
@@ -85,10 +101,16 @@ function formatRounded(n: number): string {
  * Score (composite / swing / position) — always an integer. Null/undefined
  * → `—`, never `0`.
  */
-export function formatScore(value: number | null | undefined): string {
-  if (isNullish(value)) return EM_DASH;
+export function formatScore(
+  value: number | string | null | undefined
+): string {
+  // Chấp nhận cả string: `/api/signals/today` trả số (`65.0`) nhưng
+  // `/api/stock/{ticker}/signal` pass-through Decimal của DuckDB nên ra chuỗi
+  // (`"25.00"`). Ép kiểu ở đây để mọi chỗ gọi khỏi phải biết khác biệt đó.
+  const n = typeof value === "string" ? Number(value) : value;
+  if (isNullish(n)) return EM_DASH;
   return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(
-    Math.round(value)
+    Math.round(n)
   );
 }
 

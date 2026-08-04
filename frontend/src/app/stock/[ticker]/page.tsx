@@ -16,7 +16,7 @@ import {
   parseChartRange,
   RANGE_LABELS,
 } from "@/lib/stock/range";
-import { formatDateVN, formatInt } from "@/lib/format";
+import { formatDateVN, formatInt, VN_PRICE_UNIT_LABEL } from "@/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
@@ -25,6 +25,7 @@ import { PriceChart } from "@/components/quantx/price-chart";
 import { ChartRangeTabs } from "@/components/quantx/chart-range-tabs";
 import { TickerSwitcher } from "@/components/quantx/ticker-switcher";
 import { AttributionPlaceholder } from "@/components/quantx/attribution-placeholder";
+import { ScoreAttribution } from "@/components/quantx/score-attribution";
 import { IndicatorGroup } from "@/components/quantx/indicator-group";
 
 /** Today in ISO — the anchor for the requested price window. */
@@ -121,6 +122,9 @@ export default async function StockDetailPage({
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Biểu đồ giá
+              <span className="ml-1.5 normal-case opacity-70">
+                (đơn vị: {VN_PRICE_UNIT_LABEL})
+              </span>
             </h2>
             <ChartRangeTabs ticker={ticker} active={range} />
           </div>
@@ -143,7 +147,14 @@ export default async function StockDetailPage({
           )}
         </section>
 
-        <AttributionPlaceholder />
+        {signalResponse?.signal ? (
+          <ScoreAttribution
+            scoreComponents={signalResponse.signal.score_components}
+            compositeScore={signalResponse.signal.composite_score}
+          />
+        ) : (
+          <AttributionPlaceholder />
+        )}
 
         <section>
           <h2 className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">

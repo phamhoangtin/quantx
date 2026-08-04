@@ -1,5 +1,11 @@
 import type { StockSignalData, StockSummary } from "@/lib/api/types";
-import { formatDateVN, formatPercent, formatPriceVN, formatScore } from "@/lib/format";
+import {
+  formatDateVN,
+  formatPercent,
+  formatPriceVN,
+  formatScore,
+  VN_PRICE_UNIT_LABEL,
+} from "@/lib/format";
 import { signClass } from "@/lib/sign-class";
 import { RecommendationPill } from "@/components/quantx/recommendation-pill";
 
@@ -39,6 +45,9 @@ export function StockHeader({
           <div className="mt-2 flex items-baseline gap-2">
             <span className="mono-num text-lg font-medium">
               {formatPriceVN(stock.price?.close ?? null)}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {VN_PRICE_UNIT_LABEL}
             </span>
             <span className={`mono-num text-sm ${signClass(stock.price?.change_pct ?? null)}`}>
               {formatPercent(stock.price?.change_pct ?? null)}

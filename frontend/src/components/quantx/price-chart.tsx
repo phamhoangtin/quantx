@@ -11,6 +11,7 @@ import {
 } from "lightweight-charts";
 
 import type { PriceBar } from "@/lib/api/types";
+import { VN_PRICE_UNIT } from "@/lib/format";
 
 const LIGHT_PALETTE = {
   text: "#52525b",
@@ -78,14 +79,17 @@ export function PriceChart({ bars }: { bars: PriceBar[] }) {
       borderVisible: false,
       wickUpColor: palette.up,
       wickDownColor: palette.down,
+      // Trục giá cùng đơn vị với phần còn lại của UI: nghìn đồng.
+      // minMove 0,01 = bước giá nhỏ nhất của HOSE (10đ).
+      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
     });
     candleSeries.setData(
       chartableBars.map((b) => ({
         time: b.trade_date,
-        open: b.open,
-        high: b.high,
-        low: b.low,
-        close: b.close,
+        open: b.open / VN_PRICE_UNIT,
+        high: b.high / VN_PRICE_UNIT,
+        low: b.low / VN_PRICE_UNIT,
+        close: b.close / VN_PRICE_UNIT,
       }))
     );
 
@@ -112,7 +116,11 @@ export function PriceChart({ bars }: { bars: PriceBar[] }) {
       chart?.remove();
       chart = null;
     };
-  }, [chartableBars, resolvedTheme]);
+    // `mounted` BẮT BUỘC nằm trong deps: lượt render đầu (mounted=false) trả về
+    // placeholder KHÔNG mang ref, nên effect chạy lúc đó thấy container=null và
+    // thoát sớm. Nếu thiếu `mounted`, effect không bao giờ chạy lại sau khi div
+    // thật được render → chart chỉ hiện khi `bars` đổi (lúc bấm tab 3M/1Y).
+  }, [chartableBars, resolvedTheme, mounted]);
 
   if (!mounted) {
     return (
