@@ -25,6 +25,7 @@ LLM **chỉ ở presentation layer**. Signal engine luôn rule-based, determinis
 
 - **Bỏ qua khi scan**: `learning_indicator/` — sandbox để học chỉ báo, KHÔNG phải production code. `data/`, `logs/`, `__pycache__/`, `.venv_quantx/`, `frontend/node_modules/`, `frontend/.next/` cũng bỏ qua.
 - **Production code** chỉ ở `app/`, `scripts/`, `tests/`, `docs/` (backend) và `frontend/src/` (UI).
+- **`tools/`** — script tiện ích dùng chung cho mọi agent (không phải production, không nằm trong pipeline). Xem [tools/README.md](tools/README.md). Commit thì dùng `tools/commit.sh` (có guard: conventional-commit, chống đổi tên mù, frontend tsc+eslint, pytest).
 
 ---
 
@@ -437,7 +438,13 @@ Dev:
 ```bash
 uvicorn app.main:app --reload        # backend :8000
 cd frontend && npm run dev           # frontend :3000
-pytest tests/ -v                     # LƯU Ý: hiện 0 test — xem TASKS.md
+.venv_quantx/bin/python -m pytest tests/ -q    # 75 test (~50s cold)
+```
+
+Commit (mọi agent):
+
+```bash
+tools/commit.sh -a "fix(scope): mô tả"          # chạy 4 guard rồi commit — xem tools/README.md
 ```
 
 ---
