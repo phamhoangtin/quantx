@@ -5,6 +5,41 @@
 
 ---
 
+## Session 2026-08-05 — phủ test tầng logic tiền + sync lại doc với DB thật
+
+### ✅ 55 test mới (20 → **75**, pass hết trong 2,7s)
+
+Chọn đúng phần **chưa có test mà sai thì im lặng**: tiền và filter. Cả 3 file đều là logic
+thuần (không I/O ngoài DuckDB in-memory) nên chạy nhanh, không cần fixture nặng.
+
+| File | Test | Khoá cái gì |
+|---|---|---|
+| [tests/test_services/test_units.py](tests/test_services/test_units.py) | 13 | Cột nào là TIỀN. Bẫy thật: `atr_14` là tiền / `atr_pct` là %; `bb_middle` là tiền / `bb_pct_b`+`bb_width` là ratio; `avg_value` là tiền / `avg_volume` là số cổ phiếu; **`macd_hist` LÀ tiền** (hiệu 2 EMA giá). Cộng cả bug Decimal→float (không ép kiểu thì FastAPI trả **chuỗi** `"74.9963"`). |
+| [tests/test_scoring/test_risk_filter.py](tests/test_scoring/test_risk_filter.py) | 17 | 6 hard filter: biên `<` vs `<=` (đúng ngưỡng phải PASS), filter 3 và 6 là **AND không phải OR**, volatility so sánh **sau khi × √252**, NaN/None/row rỗng không được vỡ giữa vòng 1.500 mã, `failures[]` liệt kê đủ lý do chứ không dừng ở cái đầu. |
+| [tests/test_services/test_portfolio_service.py](tests/test_services/test_portfolio_service.py) | 25 | `PRICE_SCALE` áp vào `last_close` chứ không vào `cost_basis`; **cap dùng MV / entitlement dùng cost basis** (2 test ngược chiều nhau: sleeve lãi ×4 → cap breach nhưng entitlement KHÔNG breach; sleeve lỗ → MV tụt dưới entitlement mà vẫn breach vì cost vượt); entitlement = ledger + realized on-the-fly; `entitlement=None` khi chưa migrate **khác** `0.0`; holding alarm chỉ sleeve-đang-mở; sanity guard nghìn-VND; validate `create_position`. |
+
+**Mutation-test 6 lỗi cố ý — bắt được cả 6** (test xanh mà không chặn được gì thì vô nghĩa):
+entitlement đổi sang MV → 2 fail · quên scale `last_close` → 5 fail · nhét `atr_pct` vào cột tiền
+→ 1 fail · liquidity `<`→`<=` → 1 fail · volatility quên annualize → 2 fail · `severe_downtrend`
+AND→OR → 5 fail. Revert xong về lại 75 pass.
+
+### 🔧 Sửa 2 claim SAI trong chính file này
+Cùng loại với 2 claim đã sửa 2026-08-03, chỉ là lần đó chưa quét hết `wc -l` toàn repo:
+- `MoomooProvider` đánh `[x]` — thực tế [moomoo_provider.py](app/providers/global_markets/moomoo_provider.py)
+  **1 dòng comment**. Kéo theo: Phase 3 global markets chưa có provider nào cho HK/SG/JP.
+- `exceptions.py` nằm trong dòng "Core ✅" — cũng **1 dòng comment**, `QuantXError` chưa tồn tại.
+  Mọi chỗ đang raise exception thuần Python.
+- (`app/services/market_config_service.py` cũng rỗng nhưng chưa từng được claim — repo tương ứng
+  `market_config_repo.py` thì có thật và đang được scoring dùng.)
+
+### 📊 Bảng DB snapshot đã lỗi thời → cập nhật (xem dưới)
+Bảng cũ đề "2026-07-17" và ghi `indicator_daily` **FREEZE @2026-05-07**. Mốc freeze đó **không còn
+tồn tại trong DB** — session 08-04 đã tính tới 2026-08-03 (tác động đã đo: `ema_200`/`rsi_14`/
+`adx_14`/`rs_score_6m` giống hệt, chỉ `rs_rank_6m` xê dịch ≤2 điểm). Ai cần cohort freeze để
+so lại kết quả A/B cũ thì lấy từ `data/duckdb/quantx.backup-2026-08-03.duckdb`.
+
+---
+
 ## Session 2026-08-04 — chạy pipeline tới hiện tại + 2 bug indicator
 
 **Data đã cập nhật tới 2026-08-03.** `price_daily` 3,46M · `indicator_daily` **3.458.595**
@@ -124,7 +159,10 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 ## Current state
 
 - **Phase**: 2.6 ✅ (OOS A/B validation + scorer research HỘI TỤ) → **Phase D redesign scorer** (chờ chốt định vị). Portfolio core/sleeve: schema ĐÃ apply, service/repo/API xong, UI còn thiếu đóng/sửa vị thế + reclassify.
-- **Last session**: 2026-08-03
+- **Last session**: 2026-08-05
+- **Test**: 75 pass (`_ta_safe` 12 · warmup 8 · units 13 · risk_filter 17 · portfolio_service 25).
+  **Vẫn chưa có test**: `swing_scorer`/`position_scorer`/`composite_scorer`, `risk.py` frozen guard,
+  `pipeline.py`, các repo còn lại. Đây là danh sách nên bù trước khi Phase D sửa scorer.
 - **Đang làm**: Xong toàn bộ validation scorer (kết luận: scorer binary cũ yếu; **v2 = z-score DIST+LOWVOL là defensive/quality factor thật, validated 7 năm/4 regime**). Đã build P0 frozen guard + doc+schema core/sleeve. Đang đứng ở 2 cổng quyết định của user.
 
 **Kết quả validation (chi tiết đầy đủ 16 phần: [docs/ab_testing_context.md](docs/ab_testing_context.md)):**
@@ -132,30 +170,31 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 - **v2 (z DIST + z LOWVOL)**: IC-IR 1.35, qua GATE regime (alpha thật không chỉ beta), tradeable (turnover 35%/th < alpha). **Multi-year 2017-2023: up-alpha −0.29%/th, down +2.69%/th → DEFENSIVE THUẦN**. Product fork: v2 = "giữ vốn, gồng bear" KHÔNG phải "bắt sóng tăng".
 - Scripts research: `analyze_ic.py`, `factor_combine.py`, `regime_ic.py`, `prototype_v2.py`, `survivorship_a2.py`.
 
-**Đã build session này:**
+**Đã build (session 2026-08-03):**
 - ✅ **P0 frozen guard** — fold vào `data_quality_flag` ([app/features/risk.py](app/features/risk.py)): loại mã ≥3/5 phiên volume=0 hoặc ≥4/5 phiên giá đứng. (Có hiệu lực khi recompute indicator.) **⚠️ CHƯA có unit test** — bản ghi cũ ghi "Unit-tested" là SAI, đã sửa 2026-08-03.
-- ✅ **Core/sleeve doc+schema** — [AGENTS.md](AGENTS.md) section + [schema.py](app/storage/schema.py) (bucket col + `sleeve_capital_ledger` + `position_reclassification_log` + `_alter_portfolio_position`). Verified in-memory. **CHƯA apply lên DB thật** (chờ review). Service/repo/UI CHƯA build.
+- ✅ **Core/sleeve doc+schema** — [AGENTS.md](AGENTS.md) section + [schema.py](app/storage/schema.py) (bucket col + `sleeve_capital_ledger` + `position_reclassification_log` + `_alter_portfolio_position`). **Migration ĐÃ apply trên DB thật** (verify: cả 3 đều tồn tại). Repo + service + API xong; service có test từ 2026-08-05. UI còn thiếu đóng/sửa vị thế + reclassify.
 
-**⏸ 2 CỔNG QUYẾT ĐỊNH đang chờ user:**
-  1. **Review schema core/sleeve** → mở migration + build repo/service/UI.
-  2. **Chốt định vị sản phẩm** (defensive/quality core — data nghiêng hẳn về đây) → mở Phase D redesign scorer.
+**⏸ CỔNG QUYẾT ĐỊNH đang chờ user:**
+  1. **Chốt định vị sản phẩm** (defensive/quality core — data nghiêng hẳn về đây) → mở Phase D redesign scorer.
+  2. **`--date latest` nên là ngày giao dịch chung hay per-ticker?** (xem Session 08-04) — chặn
+     Phase 2.6b vì chưa có cohort "toàn universe cùng một as-of date" cho ngày mới.
+  > Cổng "review schema core/sleeve" đã đóng — migration applied, không còn chờ gì.
 
-**⚠️ SYNC 07-15/16 DỪNG GIỮA CHỪNG (~564/1541, ~292 mã tới 07-16) — RESUME-FRIENDLY:**
-  - Đã kill (SIGTERM) để tiết kiệm thời gian. **Progress ĐÃ LƯU** (DuckDB autocommit per-ticker).
-  - **Chạy lại `python scripts/sync_prices_vn.py --market VN --delay 1.0` sẽ tự resume** từ last_date mỗi mã — chỉ làm nốt ~1,250 mã còn thiếu, KHÔNG sync lại từ đầu, KHÔNG kéo lại lịch sử 2008.
-  - Lý do sync lâu (~50 phút): 1,541 mã × ~2s/call (rate-limit Community 1s + network). Không phụ thuộc số ngày data. → nên để **cron nền** (`scheduler.py`), đừng chờ thủ công.
-
-### DB snapshot (2026-07-17)
+### DB snapshot (2026-08-05, đo trực tiếp trên `data/duckdb/quantx.duckdb`)
 
 | Bảng | Rows | Note |
 |---|---|---|
 | `symbol` | 1,541 | VN + VNINDEX |
-| `price_daily` | ~3.45M | 2008 → 2026-07-16 (forward ~292 mã; phần còn lại 07-14, resume được) |
-| `indicator_daily` | ~3.39M | **FREEZE @2026-05-07** (KHÔNG recompute quá mốc này — giữ cho validation) |
-| `signal_daily` | 880 | Freeze @2026-05-07: 854 AVOID, 26 WATCH, 0 BUY |
-| `backtest_run` | 24 | Kết quả A/B (4 arm × 3 horizon × 2 phí) |
-| `market_config` | 5 | VN threshold = 2,000,000 (nghìn-VND) |
-| `portfolio_position` | — | schema có `bucket` (chờ apply migration) |
+| `price_daily` | 3.460.794 | 2008-02-21 → **2026-08-03** |
+| `indicator_daily` | 3.458.595 | calc_date tới 2026-08-03 — **mốc freeze 05-07 KHÔNG còn**, muốn cohort freeze thì dùng `quantx.backup-2026-08-03.duckdb` |
+| `signal_daily` | 2.420 | 911 @08-03 (891 AVOID / 20 WATCH / **0 BUY**) · 880 @05-07 · ~120 signal_date rải rác do `--date latest` per-ticker |
+| `ingestion_log` | 7.491 | audit ETL |
+| `backtest_run` | 24 | A/B (4 arm × 3 horizon × 2 phí) |
+| `market_config` | 5 | VN threshold = 2.000.000 (nghìn-VND) |
+| `indicator_hurst` | 0 | Phase 2.5 chưa chạy |
+| `watchlist`, `portfolio_position`, `sleeve_capital_ledger`, `position_reclassification_log`, `market_event`, `dividend` | 0 | schema có, chưa có dữ liệu thật |
+
+`signal_daily.llm_explanation`: **0/2.420 dòng có nội dung** — tầng LLM (`app/agents/*`) vẫn là 5 stub rỗng.
 
 ---
 
@@ -163,14 +202,15 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 
 ### Foundation
 - [x] Project scaffold — 110+ files, 30 folders (`init_project.py`)
-- [x] Core: `config.py` (pydantic), `constants.py`, `logging.py` (loguru), `exceptions.py`
+- [x] Core: `config.py` (pydantic), `constants.py`, `logging.py` (loguru)
+- [ ] `app/core/exceptions.py` — **stub 1 dòng** (sửa 2026-08-05: trước đây bị gộp vào dòng trên và đánh `[x]`). `QuantXError` chưa tồn tại; hiện `PortfolioError` tự định nghĩa trong service.
 - [x] Storage: `schema.py` (10 bảng — v1), `database.py`, repos (`symbol`, `price`, `indicator`, `signal`)
 
 ### Providers
 - [x] `BaseProvider` abstract
 - [x] `VnstockProvider` — VCI source, Community API key, rate-limit retry
 - [x] `YfinanceProvider` — auto_adjust, end+1day fix
-- [x] `MoomooProvider` — OpenD gateway client
+- [ ] `MoomooProvider` — **stub 1 dòng, CHƯA build** (sửa 2026-08-05: bản ghi cũ đánh `[x]` là SAI). Hệ quả: HK/SG/JP chưa có provider nào; Phase 3 phụ thuộc `yfinance` hoặc phải viết provider này trước.
 
 ### Ingestion
 - [x] `PriceIngestion` — idempotent, resume-friendly, audit log
@@ -448,7 +488,7 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 
 - [ ] Backfill US/HK/SG (vẫn chưa có data)
 - [ ] Test `YfinanceProvider` end-to-end
-- [ ] Test `MoomooProvider` (cần OpenD chạy)
+- [ ] **Build** `MoomooProvider` (hiện là stub 1 dòng) rồi mới test được — cần OpenD gateway chạy local
 
 ---
 
