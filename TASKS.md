@@ -5,6 +5,70 @@
 
 ---
 
+## Session 2026-09-10 — Phase 3 hạ tầng global markets (US/HK/SG/JP), code-only
+
+Chốt với user: cả 4 sàn · **chỉ yfinance** (moomoo để sau) · frontend slice tối thiểu đa tiền
+tệ **không FX** · **chưa** tự động hoá (chạy tay). Kế hoạch: `~/.claude/plans/l-n-k-ho-ch-cho-wobbly-ladybug.md`.
+
+### Backend
+- [YfinanceProvider](app/providers/global_markets/yfinance_provider.py) viết lại: universe US 55 / HK 50 / SG 26 / **JP 30 (trước rỗng)**; `fetch_symbols` trả `ticker` **đã kèm suffix** `.HK/.SI/.T` (fix bug [price_ingestion.py:94](app/ingestion/price_ingestion.py#L94) gọi `fetch_ohlcv` không suffix — Option A: lưu ticker kèm suffix vào DB); HK/SG/JP kèm 1 pseudo-row index (`^HSI/^STI/^N225`) để RS không degraded. Xoá `fetch_ohlcv_with_market` (code chết).
+- Thống nhất tên benchmark: `MARKET_CONFIG_SEED` `HSI/STI/NKY` → `^HSI/^STI/^N225` (khớp `constants.MARKET_BENCHMARKS`). `_seed_market_config` upsert nên `init_schema` tự cập nhật DB thật.
+- [backfill_history.py](scripts/backfill_history.py): benchmark single-ticker `"VNINDEX" if VN else "SPY"` → `MARKET_BENCHMARKS.get(market)`; tách delay — non-VN dùng hằng số yfinance 0.5s, không lấy tier vnstock theo API key.
+- **NEW** [scripts/sync_prices_global.py](scripts/sync_prices_global.py) — daily delta sync US/HK/SG/JP (mô phỏng `sync_prices_vn.py`, load ticker từ bảng `symbol`, không look-ahead guard).
+- **NEW** `GET /api/markets` — [routes/markets.py](app/api/routes/markets.py) + [services/market_config_service.py](app/services/market_config_service.py) (bỏ stub) expose currency/benchmark/variant/threshold cho FE.
+- Cleanup: [validation.py:56](app/backtesting/validation.py#L56) HK/SG/JP hết lấy nhầm US risk-free (`MARKET_RISK_FREE_RATES.get`).
+
+### Frontend (slice tối thiểu, `tsc`+`lint`+`build` sạch)
+- [format.ts](frontend/src/lib/format.ts): `MARKET_MONEY` map + `formatMoney`/`formatLargeMoney`/`marketMoney`/`priceDivisor`/`moneyUnitLabel` theo sàn (VN giữ `/1000`+`tỷ/triệu`; US/HK/SG/JP dùng `Intl` currency, JP 0 decimals). Wrapper VN cũ (`formatPriceVN`, `VN_PRICE_UNIT*`, `formatLargeValue`) giữ nguyên.
+- `price-chart.tsx` nhận `market` → chia `priceDivisor` (VN 1000, else 1) + precision/minMove theo sàn. `stock-header`/`signal-card`/`score-attribution`(+`ComponentRow`/`Block`) + stock detail page thread `market`.
+- **NEW** `market-switcher.tsx` — link `?market=` trên feed "Hôm nay"; `page.tsx` đọc `searchParams.market` (default VN).
+- `client.ts`/`types.ts`: `getMarkets()` + `MarketConfigItem`.
+
+### Test: 75 → **108** (`.venv_quantx/bin/python -m pytest tests/ -q`)
+- **NEW** [tests/test_providers/test_yfinance.py](tests/test_providers/test_yfinance.py) (17) — suffix, JP universe non-empty, pseudo-row index, `_normalise_df` schema (mock `yf.download`).
+- **NEW** [tests/test_scoring/test_position_scorer.py](tests/test_scoring/test_position_scorer.py) (16) — nhánh `growth` lần đầu có test: biên `>`/`>=`/`<`, `rs_strong` là AND, volatility so **sau** annualize, variant lạ → fallback `income`, NaN không vỡ.
+
+### Tool chạy Part E
+**NEW** [tools/run_global_pipeline.sh](tools/run_global_pipeline.sh) — 1 lệnh cho 4 sàn: backfill
+(kèm benchmark index riêng) → calc_indicators → run_scoring (`--date` auto = max calc_date) →
+verify. Smoke `--markets "US" --limit 3 --years 2` đã pass: SPY 501 rows, AAPL composite=55 WATCH,
+`variant=growth` ✓. Xem [tools/README.md](tools/README.md).
+
+### Overnight run 2026-09-10 — XONG (data + indicator + signal @2026-09-08 cho cả 5 sàn)
+
+**NEW** [tools/overnight_run.sh](tools/overnight_run.sh) — orchestrator tuần tự, cap tại **2026-09-08**:
+backup DB → backfill giá intl → xoá rows > 09-08 → sync VN **537 mã** tụt (`max_date ∈ [08-03, 09-08)`;
+791 mã đã xong hôm qua, 212 mã kẹt < 08-03 bỏ qua) → `calc_indicators` VN + intl → `run_scoring` → verify.
+Backup: `data/duckdb/quantx.backup-20260910-011330-pre-overnight.duckdb`.
+
+Thêm cờ: `backfill_history.py --end`, `sync_prices_vn.py --end --tickers-file`,
+`sync_prices_global.py --end`, `run_global_pipeline.sh --end`.
+
+**Sự cố + khắc phục:** DuckDB **1.5.2** ném `INTERNAL Error: index 0 within vector of size 0` ngẫu
+nhiên trong SELECT/upsert → HK/SG backfill crash sớm, JP/HK `calc_indicators` chỉ xong 2/31 & 8/49.
+**Nâng `duckdb` 1.5.2 → 1.5.5** (unpinned trong requirements.txt) → chạy lại HK/SG/JP → `errors=0`.
+Mã `0011.HK` (Hang Seng Bank) Yahoo trả 404 → `active=false`.
+
+**Trạng thái cuối (signal_date = 2026-09-08):**
+| sàn | mã có giá | ind@09-08 | benchmark | signal | BUY/WATCH/AVOID |
+|---|---|---|---|---|---|
+| VN | 1540 | 857¹ | VNINDEX 4613 | 857 | 0 / 25 / 832 |
+| US | 56 | 56 | SPY 500 | 56 | 2 / 21 / 33 |
+| HK | 49 | 49 | ^HSI 2459 | 49 | 7 / 15 / 27 |
+| SG | 25 | 25 | ^STI 2510 | 25 | 5 / 3 / 17 |
+| JP | 31 | 31 | ^N225 2442 | 31 | 2 / 13 / 16 |
+
+¹ VN: 857 = số mã thực sự giao dịch phiên 09-08 (UPCOM thanh khoản thấp không giao dịch mỗi ngày →
+indicator mới nhất < 09-08 → `run_scoring --date 09-08` skip). Khớp hành vi cohort 08-03 (880 signal).
+`variant=growth` xác nhận cho cả 4 sàn intl. Intl data = **full 10 năm** (2016-09-08 → 2026-09-08).
+
+### ⏸ CHƯA làm
+Frontend chưa migrate label "VND" cứng ở `add-position-form`/`watchlist-manager`/`positions-table`
+(portfolio còn VN-only, no-FX). Universe intl đang là list curated trong `yfinance_provider.py`
+(US 56 / HK 49 / SG 25 / JP 31) — mở rộng khi cần.
+
+---
+
 ## Session 2026-08-05 — phủ test tầng logic tiền + sync lại doc với DB thật
 
 ### ✅ 55 test mới (20 → **75**, pass hết trong 2,7s)
@@ -159,9 +223,10 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 ## Current state
 
 - **Phase**: 2.6 ✅ (OOS A/B validation + scorer research HỘI TỤ) → **Phase D redesign scorer** (chờ chốt định vị). Portfolio core/sleeve: schema ĐÃ apply, service/repo/API xong, UI còn thiếu đóng/sửa vị thế + reclassify.
-- **Last session**: 2026-08-05
-- **Test**: 75 pass (`_ta_safe` 12 · warmup 8 · units 13 · risk_filter 17 · portfolio_service 25).
-  **Vẫn chưa có test**: `swing_scorer`/`position_scorer`/`composite_scorer`, `risk.py` frozen guard,
+- **Last session**: 2026-09-10 (Phase 3 hạ tầng global markets, code-only — xem session entry đầu file)
+- **Test**: 108 pass (`_ta_safe` 12 · warmup 8 · units 13 · risk_filter 17 · portfolio_service 25 ·
+  **yfinance 17** · **position_scorer/growth 16**).
+  **Vẫn chưa có test**: `swing_scorer`/`composite_scorer`, `risk.py` frozen guard,
   `pipeline.py`, các repo còn lại. Đây là danh sách nên bù trước khi Phase D sửa scorer.
 - **Đang làm**: Xong toàn bộ validation scorer (kết luận: scorer binary cũ yếu; **v2 = z-score DIST+LOWVOL là defensive/quality factor thật, validated 7 năm/4 regime**). Đã build P0 frozen guard + doc+schema core/sleeve. Đang đứng ở 2 cổng quyết định của user.
 
@@ -380,7 +445,7 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 ### Daily sync scripts (đang rỗng — chỉ có comment)
 
 - [ ] `scripts/sync_prices_vn.py` — wrapper gọi `PriceIngestion` từ DB tickers
-- [ ] `scripts/sync_prices_global.py` — daily US/HK/SG/JP sync
+- [x] `scripts/sync_prices_global.py` — daily US/HK/SG/JP sync (yfinance, resume, load từ `symbol`) — session 2026-09-10
 - [ ] `app/ingestion/scheduler.py` — APScheduler jobs
 
 ---
@@ -484,11 +549,19 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 
 ---
 
-### Phase 3 — Global markets
+### Phase 3 — Global markets (US/HK/SG/JP)
 
-- [ ] Backfill US/HK/SG (vẫn chưa có data)
-- [ ] Test `YfinanceProvider` end-to-end
-- [ ] **Build** `MoomooProvider` (hiện là stub 1 dòng) rồi mới test được — cần OpenD gateway chạy local
+**Hạ tầng code XONG (session 2026-09-10)** — xem session entry đầu file. Còn lại là chạy pipeline + polish:
+
+- [x] `YfinanceProvider` — universe 4 sàn (JP mới), suffix trong `fetch_symbols`, pseudo-row index
+- [x] `scripts/sync_prices_global.py` · benchmark thống nhất `^HSI/^STI/^N225` · `GET /api/markets`
+- [x] Test: `test_yfinance.py` (17) + `test_position_scorer.py` nhánh `growth` (16) — 75→108
+- [ ] **Chạy backfill** `--market {US,HK,SG,JP} --years 10` (yfinance) → DB global còn trống
+- [ ] `calc_indicators --market <M>` → verify log KHÔNG có `benchmark ... missing` (RS non-degraded)
+- [ ] `run_scoring --market <M> --date <trading_day>` → verify `score_components.position.variant == growth`
+- [ ] Test `YfinanceProvider` end-to-end với data thật (mock đã có, live chưa chạy)
+- [ ] Frontend: migrate label "VND" cứng ở `add-position-form`/`watchlist-manager`/`positions-table` (portfolio đa tiền tệ + FX — Phase 3+)
+- [ ] **Build** `MoomooProvider` (stub 1 dòng) — cần OpenD gateway local. Không chặn Phase 3 (yfinance đủ EOD)
 
 ---
 

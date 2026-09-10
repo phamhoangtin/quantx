@@ -16,7 +16,7 @@ import {
   parseChartRange,
   RANGE_LABELS,
 } from "@/lib/stock/range";
-import { formatDateVN, formatInt, VN_PRICE_UNIT_LABEL } from "@/lib/format";
+import { formatDateVN, formatInt, moneyUnitLabel } from "@/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
@@ -123,7 +123,7 @@ export default async function StockDetailPage({
             <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
               Biểu đồ giá
               <span className="ml-1.5 normal-case opacity-70">
-                (đơn vị: {VN_PRICE_UNIT_LABEL})
+                (đơn vị: {moneyUnitLabel(stock.market)})
               </span>
             </h2>
             <ChartRangeTabs ticker={ticker} active={range} />
@@ -131,7 +131,7 @@ export default async function StockDetailPage({
 
           {prices && prices.count > 0 ? (
             <>
-              <PriceChart bars={prices.prices} />
+              <PriceChart bars={prices.prices} market={stock.market} />
               <p className="mono-num mt-1.5 text-xs text-muted-foreground">
                 {RANGE_LABELS[range]} · {formatInt(prices.count)} phiên ·{" "}
                 {formatDateVN(prices.start)} → {formatDateVN(prices.end)}
@@ -151,6 +151,7 @@ export default async function StockDetailPage({
           <ScoreAttribution
             scoreComponents={signalResponse.signal.score_components}
             compositeScore={signalResponse.signal.composite_score}
+            market={stock.market}
           />
         ) : (
           <AttributionPlaceholder />

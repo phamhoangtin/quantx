@@ -46,6 +46,143 @@ export function formatPriceVN(value: number | null | undefined): string {
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Money formatting THEO THỊ TRƯỜNG.
+//
+// Backend luôn trả tiền ở đơn vị bản địa của sàn: VN → VND thật (serving layer
+// đã nhân PRICE_SCALE), US → USD, HK → HKD, SG → SGD, JP → JPY. VN có thêm quy
+// ước hiển thị riêng: chia 1000 để đọc theo "nghìn đồng". Các sàn khác hiển thị
+// thẳng theo ký hiệu tiền tệ. KHÔNG quy đổi tỷ giá ở FE — mỗi sàn một đơn vị.
+// ─────────────────────────────────────────────────────────────────────────────
+interface MarketMoney {
+  locale: string;
+  /** Chia giá cho số này trước khi hiển thị (chỉ VN = 1000). */
+  divide: number;
+  /** Số chữ số thập phân mặc định cho giá. */
+  decimals: number;
+  /** Ký hiệu đứng trước số ở dạng rút gọn (`$412M`, `71,6` cho VN). */
+  symbol: string;
+  /** Nhãn đơn vị cho caption/tooltip. */
+  unitLabel: string;
+  /** Hậu tố rút gọn [1e9, 1e6, 1e3]. */
+  big: [string, string, string];
+}
+
+const MARKET_MONEY: Record<string, MarketMoney> = {
+  VN: {
+    locale: "vi-VN",
+    divide: VN_PRICE_UNIT,
+    decimals: 2,
+    symbol: "",
+    unitLabel: VN_PRICE_UNIT_LABEL,
+    big: ["tỷ", "triệu", "nghìn"],
+  },
+  US: {
+    locale: "en-US",
+    divide: 1,
+    decimals: 2,
+    symbol: "$",
+    unitLabel: "USD",
+    big: ["B", "M", "K"],
+  },
+  HK: {
+    locale: "en-HK",
+    divide: 1,
+    decimals: 2,
+    symbol: "HK$",
+    unitLabel: "HKD",
+    big: ["B", "M", "K"],
+  },
+  SG: {
+    locale: "en-SG",
+    divide: 1,
+    decimals: 2,
+    symbol: "S$",
+    unitLabel: "SGD",
+    big: ["B", "M", "K"],
+  },
+  JP: {
+    locale: "ja-JP",
+    divide: 1,
+    decimals: 0,
+    symbol: "¥",
+    unitLabel: "JPY",
+    big: ["B", "M", "K"],
+  },
+};
+
+/** Config tiền tệ cho một sàn — rơi về VN nếu market lạ/thiếu. */
+export function marketMoney(market: string | null | undefined): MarketMoney {
+  return MARKET_MONEY[(market ?? "VN").toUpperCase()] ?? MARKET_MONEY.VN;
+}
+
+/** Hệ số chia giá khi hiển thị (VN = 1000, còn lại = 1). */
+export function priceDivisor(market: string | null | undefined): number {
+  return marketMoney(market).divide;
+}
+
+/** Nhãn đơn vị tiền cho caption ("nghìn đ" / "USD" / ...). */
+export function moneyUnitLabel(market: string | null | undefined): string {
+  return marketMoney(market).unitLabel;
+}
+
+/**
+ * Giá theo đơn vị của sàn. VN: chia 1000, dấu phẩy thập phân, không ký hiệu
+ * (`71,6`). Sàn khác: `Intl` currency (`$184.25`, `¥1,234`). Null → `—`.
+ */
+export function formatMoney(
+  value: number | null | undefined,
+  market: string | null | undefined,
+  { decimals }: { decimals?: number } = {}
+): string {
+  if (isNullish(value)) return EM_DASH;
+  const m = marketMoney(market);
+  const maxFrac = decimals ?? m.decimals;
+
+  if (m.divide !== 1) {
+    return new Intl.NumberFormat(m.locale, {
+      maximumFractionDigits: maxFrac,
+    }).format(value / m.divide);
+  }
+
+  const currency = m.unitLabel;
+  try {
+    return new Intl.NumberFormat(m.locale, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: maxFrac,
+      minimumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    // currency code không hợp lệ → rơi về số + ký hiệu tự đặt
+    return `${m.symbol}${new Intl.NumberFormat(m.locale, {
+      maximumFractionDigits: maxFrac,
+    }).format(value)}`;
+  }
+}
+
+/**
+ * Tiền lớn dạng rút gọn theo sàn: VN `412 tỷ` / `380 triệu`; sàn khác
+ * `$1.2B` / `S$45M`. `value` là số tiền bản địa. Null → `—`.
+ */
+export function formatLargeMoney(
+  value: number | null | undefined,
+  market: string | null | undefined
+): string {
+  if (isNullish(value)) return EM_DASH;
+  const m = marketMoney(market);
+  const abs = Math.abs(value);
+  const sign = value < 0 ? MINUS_SIGN : "";
+  const [b, mil, k] = m.big;
+  const sep = m.divide !== 1 ? " " : "";
+  const pre = m.divide !== 1 ? "" : m.symbol;
+
+  if (abs >= 1_000_000_000) return `${sign}${pre}${formatRounded(abs / 1_000_000_000)}${sep}${b}`;
+  if (abs >= 1_000_000) return `${sign}${pre}${formatRounded(abs / 1_000_000)}${sep}${mil}`;
+  if (abs >= 1_000) return `${sign}${pre}${formatRounded(abs / 1_000)}${sep}${k}`;
+  return `${sign}${pre}${formatRounded(abs)}`;
+}
+
 /**
  * Percent, e.g. `+1,72%` / `−3,28%`. `value` is a fraction (0.0172 = 1.72%),
  * matching how returns are stored in `indicator_daily` / `signal_daily`.

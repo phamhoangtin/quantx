@@ -6,11 +6,13 @@ import {
   type ScoreComponent,
 } from "@/lib/stock/attribution";
 import {
+  formatLargeMoney,
   formatLargeValue,
+  formatMoney,
   formatPercent,
   formatScore,
+  moneyUnitLabel,
   VN_PRICE_UNIT,
-  VN_PRICE_UNIT_LABEL,
 } from "@/lib/format";
 
 const EM_DASH = "—";
@@ -18,28 +20,32 @@ const EM_DASH = "—";
 /**
  * Hiển thị một số liệu trong `score_components` đúng đơn vị của nó.
  * Xem khối chú thích đầu `lib/stock/attribution.ts` — số trong đây KHÔNG đi
- * qua `units.py` nên đơn vị khác với `price`/`indicators`.
+ * qua `units.py`.
+ *
+ * VN: cột tiền vẫn ở **nghìn-VND** (giá in thẳng, tiền gộp ×1000 rồi rút gọn).
+ * Sàn khác: PRICE_SCALE = 1 nên số đã là tiền bản địa → format thẳng theo sàn.
  */
-function formatMetric(name: string, value: number): string {
+function formatMetric(name: string, value: number, market: string | null | undefined): string {
+  const isVN = (market ?? "VN").toUpperCase() === "VN";
   switch (metricKind(name)) {
     case "price":
-      // Đã là nghìn-VND → in thẳng.
-      return new Intl.NumberFormat("vi-VN", {
-        maximumFractionDigits: 2,
-      }).format(value);
+      return isVN
+        ? new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(value)
+        : formatMoney(value, market);
     case "big-money":
-      // nghìn-VND → VND thật rồi mới rút gọn thành tỷ/triệu.
-      return formatLargeValue(value * VN_PRICE_UNIT);
+      return isVN
+        ? formatLargeValue(value * VN_PRICE_UNIT)
+        : formatLargeMoney(value, market);
     case "fraction":
       return formatPercent(value, { decimals: 1 });
     default:
-      return new Intl.NumberFormat("vi-VN", {
+      return new Intl.NumberFormat(isVN ? "vi-VN" : "en-US", {
         maximumFractionDigits: 2,
       }).format(value);
   }
 }
 
-function ComponentRow({ c }: { c: ScoreComponent }) {
+function ComponentRow({ c, market }: { c: ScoreComponent; market: string | null | undefined }) {
   const earned = c.passed ? c.weight : 0;
   return (
     <li className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-border/60 py-1.5 last:border-0">
@@ -60,7 +66,7 @@ function ComponentRow({ c }: { c: ScoreComponent }) {
         {c.metrics.length === 0
           ? EM_DASH
           : c.metrics
-              .map((m) => `${m.name} = ${formatMetric(m.name, m.value)}`)
+              .map((m) => `${m.name} = ${formatMetric(m.name, m.value, market)}`)
               .join(" · ")}
       </span>
       <span
@@ -78,10 +84,12 @@ function Block({
   title,
   block,
   weight,
+  market,
 }: {
   title: string;
   block: ScoreBlock;
   weight: number | null;
+  market: string | null | undefined;
 }) {
   return (
     <div>
@@ -101,7 +109,7 @@ function Block({
       </div>
       <ul className="rounded-lg border border-border px-3 py-1">
         {block.components.map((c) => (
-          <ComponentRow key={c.key} c={c} />
+          <ComponentRow key={c.key} c={c} market={market} />
         ))}
       </ul>
     </div>
@@ -120,9 +128,11 @@ function Block({
 export function ScoreAttribution({
   scoreComponents,
   compositeScore,
+  market,
 }: {
   scoreComponents: Record<string, unknown>;
   compositeScore: number | string | null;
+  market?: string | null;
 }) {
   const { swing, position, weights, filters } =
     parseAttribution(scoreComponents);
@@ -147,13 +157,19 @@ export function ScoreAttribution({
       </div>
 
       {swing ? (
-        <Block title="Swing" block={swing} weight={weights?.swing ?? null} />
+        <Block
+          title="Swing"
+          block={swing}
+          weight={weights?.swing ?? null}
+          market={market}
+        />
       ) : null}
       {position ? (
         <Block
           title="Position"
           block={position}
           weight={weights?.position ?? null}
+          market={market}
         />
       ) : null}
 
@@ -184,7 +200,7 @@ export function ScoreAttribution({
             {filters.details.length > 0 ? (
               <p className="mono-num text-xs text-muted-foreground">
                 {filters.details
-                  .map((d) => `${d.name} = ${formatMetric(d.name, d.value)}`)
+                  .map((d) => `${d.name} = ${formatMetric(d.name, d.value, market)}`)
                   .join(" · ")}
               </p>
             ) : null}
@@ -193,7 +209,7 @@ export function ScoreAttribution({
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        Giá trong bảng theo đơn vị {VN_PRICE_UNIT_LABEL}. Điểm và kết luận
+        Giá trong bảng theo đơn vị {moneyUnitLabel(market)}. Điểm và kết luận
         đạt/không đạt lấy nguyên từ backend, màn này không tính lại.
       </p>
     </section>

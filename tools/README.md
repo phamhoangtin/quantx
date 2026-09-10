@@ -64,3 +64,33 @@ tools/commit.sh --no-pytest -a "docs: sửa typo"
 > Guard pytest chạy `.venv_quantx/bin/python -m pytest` (~50s cold). Nếu treo,
 > script tự kill sau timeout và **không commit** — điều tra bằng
 > `.venv_quantx/bin/python -m pytest tests/ -q -x`.
+
+---
+
+## run_global_pipeline.sh — chạy full pipeline Phase 3 (US/HK/SG/JP)
+
+Với mỗi market: `backfill_history` (kèm benchmark index riêng) → `calc_indicators` →
+`run_scoring` (`--date` tự lấy `max(calc_date)` của market đó) → verify nhanh (price rows,
+benchmark có đủ history, `variant=growth`, breakdown recommendation). Log riêng mỗi market
+`logs/global_pipeline_<M>_<ts>.log`. Idempotent — các script con tự resume.
+
+```bash
+tools/run_global_pipeline.sh                              # US HK SG JP, 10 năm
+tools/run_global_pipeline.sh --markets "US" --limit 3 --years 2   # smoke
+tools/run_global_pipeline.sh HK SG --date 2026-09-09      # ép ngày scoring
+tools/run_global_pipeline.sh --skip-backfill JP           # chỉ indicators + scoring
+tools/run_global_pipeline.sh --force US                   # fetch lại từ đầu
+```
+
+| Cờ | Ý nghĩa |
+|---|---|
+| `--markets "A B"` / positional | market cần chạy (mặc định `US HK SG JP`); `VN` bị chặn |
+| `--years N` | số năm backfill (mặc định 10) |
+| `--date YYYY-MM-DD` | ngày cho `run_scoring`; mặc định auto theo từng market |
+| `--limit N` | giới hạn ticker mỗi bước (smoke) — benchmark vẫn được nạp riêng |
+| `--force` | `--force` cho backfill + calc_indicators |
+| `--skip-backfill` / `--skip-indicators` / `--skip-scoring` | bỏ bước tương ứng |
+
+Exit `0` nếu mọi market qua hết các bước đã chọn; `1` nếu có bước fail hoặc verify phát hiện
+vấn đề chặn (benchmark thiếu, 0 signal). Chỉ dùng khi setup global lần đầu; sync hằng ngày
+về sau dùng `scripts/sync_prices_global.py`.

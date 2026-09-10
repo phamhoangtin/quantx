@@ -11,7 +11,7 @@ import {
 } from "lightweight-charts";
 
 import type { PriceBar } from "@/lib/api/types";
-import { VN_PRICE_UNIT } from "@/lib/format";
+import { marketMoney, priceDivisor } from "@/lib/format";
 
 const LIGHT_PALETTE = {
   text: "#52525b",
@@ -40,10 +40,18 @@ function isChartable(bar: PriceBar): bar is ChartableBar {
  * `close`/`open`/`high`/`low` RAW from `/prices` — never `adj_close`
  * (AGENTS.md: raw OHLC for display, adjusted for indicators only).
  */
-export function PriceChart({ bars }: { bars: PriceBar[] }) {
+export function PriceChart({
+  bars,
+  market,
+}: {
+  bars: PriceBar[];
+  market?: string | null;
+}) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
+  const divisor = priceDivisor(market);
+  const priceDecimals = marketMoney(market).decimals;
 
   React.useEffect(() => setMounted(true), []);
 
@@ -79,17 +87,21 @@ export function PriceChart({ bars }: { bars: PriceBar[] }) {
       borderVisible: false,
       wickUpColor: palette.up,
       wickDownColor: palette.down,
-      // Trục giá cùng đơn vị với phần còn lại của UI: nghìn đồng.
-      // minMove 0,01 = bước giá nhỏ nhất của HOSE (10đ).
-      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
+      // Trục giá cùng đơn vị với phần còn lại của UI (VN: nghìn đồng).
+      // minMove theo số chữ số thập phân của sàn (VN/US 0,01; JP 1).
+      priceFormat: {
+        type: "price",
+        precision: priceDecimals,
+        minMove: priceDecimals === 0 ? 1 : 10 ** -priceDecimals,
+      },
     });
     candleSeries.setData(
       chartableBars.map((b) => ({
         time: b.trade_date,
-        open: b.open / VN_PRICE_UNIT,
-        high: b.high / VN_PRICE_UNIT,
-        low: b.low / VN_PRICE_UNIT,
-        close: b.close / VN_PRICE_UNIT,
+        open: b.open / divisor,
+        high: b.high / divisor,
+        low: b.low / divisor,
+        close: b.close / divisor,
       }))
     );
 
@@ -120,7 +132,7 @@ export function PriceChart({ bars }: { bars: PriceBar[] }) {
     // placeholder KHÔNG mang ref, nên effect chạy lúc đó thấy container=null và
     // thoát sớm. Nếu thiếu `mounted`, effect không bao giờ chạy lại sau khi div
     // thật được render → chart chỉ hiện khi `bars` đổi (lúc bấm tab 3M/1Y).
-  }, [chartableBars, resolvedTheme, mounted]);
+  }, [chartableBars, resolvedTheme, mounted, divisor, priceDecimals]);
 
   if (!mounted) {
     return (

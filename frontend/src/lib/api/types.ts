@@ -338,6 +338,24 @@ export interface WatchlistResponse {
   warnings: string[];
 }
 
+/**
+ * Types for `GET /api/markets` — mirrors `app/api/routes/markets.py`.
+ * Dùng `currency` để FE format tiền theo đúng sàn (không quy đổi tỷ giá).
+ */
+export interface MarketConfigItem {
+  market: string;
+  currency: string | null;
+  benchmark: string | null;
+  scoring_variant: string | null;
+  liquidity_threshold: number | null;
+  risk_free_rate: number;
+}
+
+export interface MarketsResponse {
+  count: number;
+  markets: MarketConfigItem[];
+}
+
 export interface WatchlistAddInput {
   ticker: string;
   /** Real VND — the number shown at the broker (68000), never thousand-VND (68). */

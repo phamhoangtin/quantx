@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from app.core.config import settings
-from app.core.constants import SCORE_BUY, SCORE_WATCH
+from app.core.constants import MARKET_RISK_FREE_RATES, SCORE_BUY, SCORE_WATCH
 from app.core.logging import logger
 from app.backtesting.engine import build_price_matrix, simulate_equal_weight_basket, BasketResult
 from app.backtesting import report as _report
@@ -53,7 +53,7 @@ def run_validation(
 ) -> ValidationOutput:
     today = today or date.today()
     initial_capital = initial_capital or settings.backtest_initial_capital
-    rf = settings.vn_risk_free_rate if market == "VN" else settings.us_risk_free_rate
+    rf = MARKET_RISK_FREE_RATES.get(market, settings.us_risk_free_rate)
 
     signal_repo = SignalRepository(conn)
     bt_repo = BacktestRepository(conn)

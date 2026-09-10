@@ -53,7 +53,11 @@ start_api() {
         die "Port $API_PORT đang bận (backend chạy rồi?) — đổi bằng: API_PORT=8001 ./run.sh"
     fi
     log "Backend  → http://localhost:$API_PORT/api  (docs: /docs)"
-    "$PY" -m uvicorn app.main:app --reload --port "$API_PORT" &
+    # --reload-dir: chỉ soi app/ + scripts/, KHÔNG soi .venv_quantx/ (tránh reload loop
+    # khi WatchFiles bắt được thay đổi trong site-packages lúc import lần đầu).
+    "$PY" -m uvicorn app.main:app --reload \
+        --reload-dir "$ROOT/app" --reload-dir "$ROOT/scripts" \
+        --port "$API_PORT" &
     PIDS+=($!)
 }
 

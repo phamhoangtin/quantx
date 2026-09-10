@@ -390,7 +390,7 @@ MARKET_CONFIG_SEED: list[dict] = [
     },
     {
         "market": "HK",
-        "benchmark": "HSI",
+        "benchmark": "^HSI",
         "risk_free_rate": 0.042,
         "currency": "HKD",
         "scoring_variant": "growth",
@@ -398,7 +398,7 @@ MARKET_CONFIG_SEED: list[dict] = [
     },
     {
         "market": "SG",
-        "benchmark": "STI",
+        "benchmark": "^STI",
         "risk_free_rate": 0.037,
         "currency": "SGD",
         "scoring_variant": "growth",
@@ -406,7 +406,7 @@ MARKET_CONFIG_SEED: list[dict] = [
     },
     {
         "market": "JP",
-        "benchmark": "NKY",
+        "benchmark": "^N225",
         "risk_free_rate": 0.001,
         "currency": "JPY",
         "scoring_variant": "growth",

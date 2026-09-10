@@ -469,6 +469,7 @@ tools/commit.sh -a "fix(scope): mô tả"          # chạy 4 guard rồi commit
 - Đọc về DataFrame: `conn.execute("SELECT ...").df()`.
 - JSON column: DuckDB hỗ trợ native — `score_components JSON` query bằng `json_extract()`.
 - `ALTER TABLE ADD COLUMN` an toàn cho cột mới (default NULL); với schema thay đổi lớn, drop + recreate sạch hơn.
+- ⚠️ **duckdb `1.5.2` ném `INTERNAL Error: Attempted to access index 0 within vector of size 0`** ngẫu nhiên trong SELECT/upsert khi batch nhiều mã vào `price_daily` lớn (làm hỏng connection giữa chừng → mọi mã sau trong cùng run cũng lỗi). **Dùng `duckdb>=1.5.5`.** (Gặp 2026-09-10 khi backfill global.)
 
 ### Indicator pipeline
 - **Warmup 400 trading days** trước `start_date` để EMA200/SMA200/rs_score_6m/Hurst ổn định. Cắt warmup khi ghi `indicator_daily`.

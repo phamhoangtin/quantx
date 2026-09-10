@@ -30,7 +30,7 @@ from pathlib import Path
 # Thêm project root vào sys.path để import app.*
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.core.constants import Market
+from app.core.constants import MARKET_BENCHMARKS, Market
 from app.core.logging import logger
 from app.ingestion.price_ingestion import PriceIngestion
 from app.storage.database import db_session
@@ -67,12 +67,24 @@ def _get_symbols(market: str, provider, limit: int | None) -> list[dict]:
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
-# Delay mặc định theo rate limit tier
+# Delay mặc định theo rate limit tier (vnstock — chỉ áp cho market VN)
 _DEFAULT_DELAY: dict[str, float] = {
     "guest":     3.5,   # 20 req/phút
     "community": 1.0,   # 60 req/phút
     "sponsor":   0.3,   # 180+ req/phút
 }
+
+# yfinance không có API key tier — delay cố định nhẹ để tránh Yahoo throttle.
+_YFINANCE_DELAY = 0.5
+
+
+def _resolve_delay(market: str, cli_delay: float | None) -> float:
+    if cli_delay is not None:
+        return cli_delay
+    if market != Market.VN:
+        return _YFINANCE_DELAY
+    from app.core.config import settings  # noqa: PLC0415
+    return _DEFAULT_DELAY["community"] if settings.vnstock_api_key else _DEFAULT_DELAY["guest"]
 
 
 def run(
@@ -82,23 +94,20 @@ def run(
     force: bool,
     limit: int | None,
     delay: float | None,
+    end: str | None = None,
 ) -> int:
     """
     Chạy backfill. Trả về exit code (0 = thành công).
     """
-    end_date = date.today()
+    end_date = date.fromisoformat(end) if end else date.today()
     start_date = date(end_date.year - years, end_date.month, end_date.day)
 
-    # Tính delay: CLI override > tự detect theo API key
-    if delay is not None:
-        request_delay = delay
-    else:
-        from app.core.config import settings  # noqa: PLC0415
-        request_delay = _DEFAULT_DELAY["community"] if settings.vnstock_api_key else _DEFAULT_DELAY["guest"]
+    # Tính delay: CLI override > yfinance cố định (non-VN) > vnstock tier theo API key
+    request_delay = _resolve_delay(market, delay)
 
     logger.info("=" * 60)
     logger.info(f"[backfill] market={market}  years={years}  {start_date} → {end_date}")
-    logger.info(f"[backfill] delay={request_delay}s/ticker  (guest=3.5s, community=1.0s)")
+    logger.info(f"[backfill] delay={request_delay}s/ticker")
     if ticker:
         logger.info(f"[backfill] single ticker mode: {ticker}")
     if force:
@@ -119,7 +128,7 @@ def run(
             symbol_info = {
                 "ticker": ticker.upper(),
                 "market": market,
-                "benchmark": "VNINDEX" if market == Market.VN else "SPY",
+                "benchmark": MARKET_BENCHMARKS.get(market, ""),
             }
             ingestion.ensure_symbols([symbol_info])
 
@@ -211,6 +220,11 @@ def parse_args() -> argparse.Namespace:
             "Community API key: 1.0 | Sponsor: 0.3"
         ),
     )
+    parser.add_argument(
+        "--end",
+        default=None,
+        help="Ngày kết thúc YYYY-MM-DD (mặc định: hôm nay). Cap dữ liệu tại mốc này.",
+    )
     return parser.parse_args()
 
 
@@ -223,5 +237,6 @@ if __name__ == "__main__":
         force=args.force,
         limit=args.limit,
         delay=args.delay,
+        end=args.end,
     )
     sys.exit(exit_code)

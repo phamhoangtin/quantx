@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import type { SignalToday } from "@/lib/api/types";
-import { formatDateVN, formatPercent, formatPriceVN, formatScore } from "@/lib/format";
+import { formatDateVN, formatMoney, formatPercent, formatScore } from "@/lib/format";
 import { signClass } from "@/lib/sign-class";
 import { RecommendationPill } from "@/components/quantx/recommendation-pill";
 
@@ -27,7 +27,7 @@ export function SignalCard({ signal }: { signal: SignalToday }) {
       <div>
         <div className="flex items-baseline gap-2">
           <span className="mono-num text-lg font-medium">
-            {formatPriceVN(signal.close)}
+            {formatMoney(signal.close, signal.market)}
           </span>
           <span className={`mono-num text-sm ${signClass(signal.change_pct)}`}>
             {formatPercent(signal.change_pct)}

@@ -20,7 +20,7 @@ pandas-ta                  # 130+ indicators, no TA-Lib compile needed
 vectorbt                   # vectorized, fast — replaces backtrader
 
 # ===== Database =====
-duckdb                     # primary DB (embedded, no server)
+duckdb>=1.5.5              # primary DB (embedded, no server). <1.5.5 có INTERNAL Error ngẫu nhiên khi batch insert lớn
 
 # ===== Scheduler =====
 apscheduler                # cron jobs: sync prices, calc indicators, morning report

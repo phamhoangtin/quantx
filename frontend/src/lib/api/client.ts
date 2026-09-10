@@ -1,5 +1,6 @@
 import type {
   BacktestRunsResponse,
+  MarketsResponse,
   PortfolioResponse,
   PositionCreateInput,
   StockIndicatorsResponse,
@@ -105,6 +106,11 @@ export function getTodaySignals(
     date: params?.date,
   });
   return apiFetch<TodaySignalsResponse>(`/signals/today${suffix}`, init);
+}
+
+/** GET /api/markets — per-market config (currency, benchmark, scoring variant). */
+export function getMarkets(init?: RequestInit): Promise<MarketsResponse> {
+  return apiFetch<MarketsResponse>("/markets", init);
 }
 
 /** GET /api/stock/{ticker} — metadata + latest price. 404 if the ticker doesn't exist. */

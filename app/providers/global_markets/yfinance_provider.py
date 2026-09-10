@@ -5,43 +5,80 @@ from datetime import date
 import pandas as pd
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from app.core.constants import YFINANCE_SUFFIX, Market
+from app.core.constants import MARKET_BENCHMARKS, YFINANCE_SUFFIX, Market
 from app.core.logging import logger
 from app.providers.base import BaseProvider
 
-# Danh sách US ticker thông dụng cho initial backfill
-# User có thể mở rộng sau trong bảng symbol
+# ─────────────────────────────────────────────────────────────────────────────
+# Default ticker universes cho initial backfill (curated large-cap + ETF ngành).
+# User có thể mở rộng sau bằng cách thêm row vào bảng `symbol`.
+#
+# Quy ước: KHÔNG kèm suffix ở đây. `fetch_symbols()` tự gắn YFINANCE_SUFFIX
+# theo market (.HK / .SI / .T) trước khi trả ra → downstream (backfill/sync)
+# nhận thẳng yf-ticker hợp lệ và lưu nguyên vào `symbol.ticker` / `price_daily`.
+# ─────────────────────────────────────────────────────────────────────────────
 DEFAULT_US_TICKERS: list[str] = [
     # Mega-cap tech
     "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA", "AVGO",
+    "ORCL", "CRM", "ADBE", "AMD", "INTC", "QCOM", "CSCO", "TXN", "IBM",
     # Finance
-    "JPM", "BAC", "WFC", "GS", "MS",
+    "JPM", "BAC", "WFC", "GS", "MS", "C", "BLK", "SCHW", "AXP", "V", "MA",
     # Healthcare
-    "JNJ", "UNH", "PFE", "ABBV",
+    "JNJ", "UNH", "PFE", "ABBV", "MRK", "LLY", "TMO", "ABT", "DHR",
     # Consumer
-    "WMT", "HD", "MCD", "COST", "NKE",
-    # ETFs / Benchmarks
+    "WMT", "HD", "MCD", "COST", "NKE", "PG", "KO", "PEP", "SBUX", "DIS",
+    # Industrials / energy
+    "CAT", "BA", "GE", "HON", "UNP", "XOM", "CVX",
+    # ETFs / benchmarks
     "SPY", "QQQ", "DIA", "IWM",
 ]
 
 DEFAULT_HK_TICKERS: list[str] = [
-    "0005", "0700", "0941", "1299", "2318", "0388", "0016", "0011",
-    "1398", "3988", "2628", "0939", "0883",
+    "0001", "0002", "0003", "0005", "0006", "0011", "0012", "0016", "0027",
+    "0066", "0175", "0267", "0288", "0388", "0669", "0688", "0700", "0762",
+    "0823", "0857", "0883", "0939", "0941", "0968", "1038", "1088", "1093",
+    "1177", "1211", "1299", "1398", "1810", "1876", "1928", "1997", "2020",
+    "2269", "2313", "2318", "2331", "2382", "2628", "2688", "3690", "3988",
+    "9618", "9888", "9988", "9999",
 ]
 
 DEFAULT_SG_TICKERS: list[str] = [
-    "D05", "O39", "U11", "Z74", "C6L", "BN4", "A17U", "C38U",
+    "D05", "O39", "U11", "Z74", "C6L", "BN4", "A17U", "C38U", "G13", "C09",
+    "U96", "S68", "Y92", "F34", "BS6", "H78", "J36", "J37", "ME8U", "M44U",
+    "AJBU", "9CI", "U14", "S63", "D01",
 ]
+
+DEFAULT_JP_TICKERS: list[str] = [
+    "7203", "6758", "9984", "8306", "6861", "9432", "6098", "4063", "8035",
+    "7974", "9433", "4568", "6501", "8058", "7267", "8316", "8411", "6902",
+    "6367", "4502", "6594", "7741", "9983", "8001", "8031", "2914", "6273",
+    "4661", "6981", "7751",
+]
+
+_TICKER_MAP: dict[str, list[str]] = {
+    Market.US: DEFAULT_US_TICKERS,
+    Market.HK: DEFAULT_HK_TICKERS,
+    Market.SG: DEFAULT_SG_TICKERS,
+    Market.JP: DEFAULT_JP_TICKERS,
+}
+
+# Index nào cần nạp như một "pseudo-ticker" trong price_daily để RS không chạy
+# degraded. US không cần vì benchmark là SPY (đã nằm trong DEFAULT_US_TICKERS).
+_BENCHMARK_INDEX_NAME: dict[str, str] = {
+    Market.HK: "Hang Seng Index",
+    Market.SG: "Straits Times Index",
+    Market.JP: "Nikkei 225",
+}
 
 
 class YfinanceProvider(BaseProvider):
     """
-    Provider cho thị trường US, HK, SG dùng yfinance.
+    Provider cho thị trường US, HK, SG, JP dùng yfinance (EOD OHLCV, auto-adjust).
 
     yfinance API:
         import yfinance as yf
         df = yf.download(ticker, start=..., end=..., auto_adjust=True, progress=False)
-        # Columns (MultiIndex nếu nhiều tickers): Open, High, Low, Close, Volume
+        # Columns: Open, High, Low, Close, Volume
         # auto_adjust=True → Close đã adjusted cho split + dividend
     """
 
@@ -61,7 +98,8 @@ class YfinanceProvider(BaseProvider):
         Fetch OHLCV từ Yahoo Finance.
 
         Args:
-            ticker: yfinance ticker (VD: 'AAPL', '0700.HK', 'D05.SI')
+            ticker: yfinance ticker đã đầy đủ suffix (VD: 'AAPL', '0700.HK',
+                    'D05.SI', '7203.T', '^HSI')
             start: Ngày bắt đầu
             end: Ngày kết thúc (exclusive trong yfinance — tự +1 ngày)
 
@@ -103,47 +141,40 @@ class YfinanceProvider(BaseProvider):
 
         return self._normalise_df(df)
 
-    def fetch_ohlcv_with_market(
-        self,
-        ticker: str,
-        market: str,
-        start: date,
-        end: date,
-    ) -> pd.DataFrame:
-        """
-        Fetch OHLCV tự động thêm suffix theo market (HK → .HK, SG → .SI).
-        """
-        suffix = YFINANCE_SUFFIX.get(market, "")
-        yf_ticker = ticker if ticker.endswith(suffix) else f"{ticker}{suffix}"
-        return self.fetch_ohlcv(yf_ticker, start, end)
-
     def fetch_symbols(self, market: str) -> list[dict]:
         """
-        Trả về danh sách default tickers theo market.
-        Không query API — dùng hardcoded list làm seed.
-        """
-        benchmark_map = {
-            Market.US: "SPY",
-            Market.HK: "^HSI",
-            Market.SG: "^STI",
-        }
-        ticker_map = {
-            Market.US: DEFAULT_US_TICKERS,
-            Market.HK: DEFAULT_HK_TICKERS,
-            Market.SG: DEFAULT_SG_TICKERS,
-        }
-        suffix = YFINANCE_SUFFIX.get(market, "")
-        benchmark = benchmark_map.get(market, "")
-        tickers = ticker_map.get(market, [])
+        Trả về danh sách default tickers theo market (seed cho backfill).
+        Không query API — dùng hardcoded list.
 
-        return [
+        `ticker` đã kèm suffix yfinance (.HK/.SI/.T). Với HK/SG/JP còn kèm 1 row
+        pseudo-ticker cho index benchmark (^HSI/^STI/^N225) để RS không degraded.
+        """
+        suffix = YFINANCE_SUFFIX.get(market, "")
+        benchmark = MARKET_BENCHMARKS.get(market, "")
+        tickers = _TICKER_MAP.get(market, [])
+
+        rows: list[dict] = [
             {
-                "ticker": t,
+                "ticker": t if t.startswith("^") else f"{t}{suffix}",
                 "name": "",
                 "sector": "",
                 "market": market,
                 "benchmark": benchmark,
-                "yf_ticker": f"{t}{suffix}" if not t.startswith("^") else t,
             }
             for t in tickers
         ]
+
+        # Pseudo-ticker cho index benchmark (HK/SG/JP). US bỏ qua vì dùng SPY.
+        index_name = _BENCHMARK_INDEX_NAME.get(market)
+        if index_name and benchmark and benchmark.startswith("^"):
+            rows.append(
+                {
+                    "ticker": benchmark,
+                    "name": index_name,
+                    "sector": "index",
+                    "market": market,
+                    "benchmark": "",
+                }
+            )
+
+        return rows

@@ -6,12 +6,24 @@ import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { WarningsBanner } from "@/components/shared/warnings-banner";
 import { SignalCard } from "@/components/quantx/signal-card";
+import { FEED_MARKETS, MarketSwitcher } from "@/components/quantx/market-switcher";
 import type { TodaySignalsResponse } from "@/lib/api/types";
 
-export default async function TodayPage() {
+export default async function TodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ market?: string }>;
+}) {
+  const marketParam = (await searchParams).market?.toUpperCase();
+  const selectedMarket = (FEED_MARKETS as readonly string[]).includes(
+    marketParam ?? ""
+  )
+    ? (marketParam as string)
+    : "VN";
+
   let data: TodaySignalsResponse;
   try {
-    data = await getTodaySignals({ market: "VN", rec: "BUY,WATCH" });
+    data = await getTodaySignals({ market: selectedMarket, rec: "BUY,WATCH" });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return (
@@ -34,6 +46,8 @@ export default async function TodayPage() {
       <PageHeader title="Hôm nay" subtitle="Tín hiệu BUY / WATCH sau hard filter" />
 
       <div className="space-y-4 p-6">
+        <MarketSwitcher active={market ?? selectedMarket} />
+
         {/* as_of must be impossible to miss — data is currently ~3 months stale. */}
         <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3">
           <p className="text-sm font-medium text-warning">

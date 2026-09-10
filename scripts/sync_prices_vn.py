@@ -62,8 +62,10 @@ def run(
     limit: int | None = None,
     force: bool = False,
     delay: float | None = None,
+    end: str | None = None,
+    tickers_file: str | None = None,
 ) -> int:
-    end_date = date.today()
+    end_date = date.fromisoformat(end) if end else date.today()
     # start rộng — resume per-ticker sẽ tự cắt về last_date+1, chỉ fetch phiên mới.
     start_date = date(2000, 1, 1)
 
@@ -97,10 +99,15 @@ def run(
             )
             return 1 if result.status == "error" else 0
 
-        tickers = SymbolRepository(conn).get_tickers(market)
+        if tickers_file:
+            with open(tickers_file, encoding="utf-8") as fh:
+                tickers = [ln.strip() for ln in fh if ln.strip()]
+            logger.info(f"[sync] {len(tickers)} ticker từ {tickers_file}")
+        else:
+            tickers = SymbolRepository(conn).get_tickers(market)
+            logger.info(f"[sync] {len(tickers)} ticker sẽ sync (từ bảng symbol)")
         if limit:
             tickers = tickers[:limit]
-        logger.info(f"[sync] {len(tickers)} ticker sẽ sync (từ bảng symbol)")
 
         summary = ingestion.ingest_batch(
             tickers, start_date, end_date,
@@ -132,6 +139,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--limit", type=int, default=None, help="Giới hạn số ticker (smoke test)")
     parser.add_argument("--force", action="store_true", default=False, help="Bỏ qua resume")
     parser.add_argument("--delay", type=float, default=None, help="Giây chờ/request (auto theo API key)")
+    parser.add_argument("--end", default=None, help="Ngày kết thúc YYYY-MM-DD (mặc định: hôm nay)")
+    parser.add_argument(
+        "--tickers-file", default=None,
+        help="File danh sách ticker (mỗi dòng 1 mã) — thay cho load từ bảng symbol",
+    )
     return parser.parse_args()
 
 
@@ -139,5 +151,6 @@ if __name__ == "__main__":
     args = parse_args()
     sys.exit(run(
         market=args.market, ticker=args.ticker, limit=args.limit,
-        force=args.force, delay=args.delay,
+        force=args.force, delay=args.delay, end=args.end,
+        tickers_file=args.tickers_file,
     ))

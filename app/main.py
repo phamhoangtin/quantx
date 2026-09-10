@@ -17,7 +17,15 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import backtest, portfolio, signals, stock, symbols, watchlist
+from app.api.routes import (
+    backtest,
+    markets,
+    portfolio,
+    signals,
+    stock,
+    symbols,
+    watchlist,
+)
 from app.core.config import settings
 from app.core.logging import logger
 
@@ -43,6 +51,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(backtest.router, prefix="/api")
+    app.include_router(markets.router, prefix="/api")
     app.include_router(portfolio.router, prefix="/api")
     app.include_router(signals.router, prefix="/api")
     app.include_router(stock.router, prefix="/api")
