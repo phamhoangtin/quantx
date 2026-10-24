@@ -5,6 +5,44 @@
 
 ---
 
+## Session 2026-10-11 — mở rộng universe global theo rổ chỉ số (moomoo) + hậu tố `.US`
+
+Chốt với user: (1) mở rộng theo **rổ chỉ số**, không lấy toàn sàn; (2) mã US **kèm hậu tố `.US`**.
+moomoo chỉ làm nguồn **danh sách mã**; giá lịch sử vẫn yfinance.
+
+### Universe (161 → ~930 mã)
+- [MoomooProvider](app/providers/global_markets/moomoo_provider.py) (hết là stub): `fetch_symbols(market, plates)` gộp
+  thành phần các rổ qua `get_plate_stock`, đổi mã về ticker DB bằng `to_db_ticker`
+  (`HK.00700`→`0700.HK`, `US.BRK.B`→`BRK-B.US`). Không phải `BaseProvider` — không kéo OHLCV.
+  OpenD tắt → `MoomooError` ngay, không treo.
+- Mã rổ **đã verify với OpenD thật** (`DEFAULT_INDEX_PLATES`): `US..SPX` (503) · `HK.800000`+`HK.800100`+`HK.800700`
+  (HSI+HSCEI+HSTECH, 113 sau khử trùng) · `SG..STI`+`SG.LIST24223` (STI + Next 50, 80) · `JP..N225` (225).
+  Mã index dạng `<MKT>..<SYM>` **không** có trong `get_plate_list` → `--list-plates` không dò ra, phải thử trực tiếp.
+  REIT trong S&P 500 bị moomoo gắn `stock_type="ETF"` → KHÔNG lọc theo stock_type.
+- **NEW** [scripts/sync_universe.py](scripts/sync_universe.py) — ghi bảng `symbol` (`--dry-run`, `--plates`, `--list-plates`).
+  Không bật lại mã `active=false`; ticker đã thuộc sàn khác thì bỏ qua + cảnh báo.
+- [backfill_history.py](scripts/backfill_history.py): market global đọc ticker từ bảng `symbol` (list curated chỉ còn
+  là seed cho mã chưa có). Kèm fix: trước đây mỗi lần backfill HK lại bật `0011.HK` (Yahoo 404) về active.
+
+### Hậu tố `.US` (decision mới trong AGENTS.md)
+- **Vì sao**: `symbol.ticker` là khoá duy nhất toàn hệ thống; 49 mã S&P 500 trùng tên mã VN (CAT, ABT, UPS…).
+  Đợt 09-10 đã gắn nhầm benchmark `SPY` cho `CAT`/`ABT` của VN (RS tính so với SPY) — giá không lẫn.
+- `TICKER_SUFFIX` (thay `YFINANCE_SUFFIX`) + `US_TICKER_SUFFIX`; `YfinanceProvider.fetch_ohlcv` cắt `.US` trước
+  khi gọi Yahoo. Benchmark US = `SPY.US` (constants, `MARKET_CONFIG_SEED`, `run_global_pipeline.sh`).
+- **NEW** [scripts/migrate_us_ticker_suffix.py](scripts/migrate_us_ticker_suffix.py) — đổi `symbol` + bảng nhỏ; **xoá** dòng US ở
+  `price_daily`/`indicator_daily`/`signal_daily` rồi nạp lại từ Yahoo (đổi tên tại chỗ 1,1M dòng trên bảng có
+  unique index + FK chạy >17 phút/bảng). Đã chạy trên DB thật.
+- Test 108 → **128**.
+
+### Bài học vận hành
+- **Máy ngủ giữa chừng làm job nền đứng hình** (pmset log: `Maintenance Sleep`) — JP indicator đứng 30 phút, không
+  lỗi nào trong log. Job dài phải chạy `nohup caffeinate -is …` và cắm sạc.
+- **Đừng sửa `tools/*.sh` khi nó đang chạy** — bash đọc lại file; đã gây cảnh báo giả "benchmark SPY.US thiếu".
+
+Backup: `quantx.backup-20261011-pre-universe.duckdb` (trước mọi thay đổi) · `…-pre-us-suffix.duckdb` (đã mở rộng, chưa đổi hậu tố).
+
+---
+
 ## Session 2026-09-10 — Phase 3 hạ tầng global markets (US/HK/SG/JP), code-only
 
 Chốt với user: cả 4 sàn · **chỉ yfinance** (moomoo để sau) · frontend slice tối thiểu đa tiền
@@ -478,7 +516,13 @@ Backtest (endpoint `/runs/{id}` đã có, FE chưa vẽ), Q&A endpoint.
 > **Streamlit gỡ bỏ 2026-08-03**, `app/ui/` xoá hẳn. Mọi UI mới làm ở `frontend/src/app/`,
 > lấy dữ liệu qua REST `/api`, KHÔNG query DuckDB trực tiếp.
 
-Đã có: morning feed (`page.tsx`), stock detail, watchlist, portfolio, backtest.
+Đã có: morning feed (`page.tsx`), stock detail, watchlist, portfolio, backtest,
+**learning** (`/learning`, 2026-10-19 — bài học tĩnh cho người mới, nội dung ở
+`frontend/src/lib/learning/lessons.ts`; popover chỉ số ở stock detail có link "Học kỹ hơn").
+Tab **Ví dụ thực tế** `/learning/vi-du`: 6 mã VN (VIC/MWG/VCB/FPT/KDH/VAB) chốt phiên 2026-10-19,
+số liệu TĨNH trong `lib/learning/examples.ts` — tính 1 lần bằng pipeline production trên lịch sử
+tải mới toàn bộ từ vnstock (không ghi DB). Không tự cập nhật.
+Ngưỡng trong bài học là bản CHÉP của rule backend — đổi ngưỡng scoring/filter thì sửa cả file này.
 
 - [ ] Stock detail: nút **Hurst on-demand** + hiển thị LLM explain (chờ Phase 2.5 + agents)
 - [ ] Backtest: vẽ equity curve — endpoint `/api/backtest/runs/{id}` đã có, FE chưa gọi

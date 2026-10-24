@@ -19,7 +19,7 @@ class Recommendation(str, Enum):
 
 MARKET_BENCHMARKS: dict[str, str] = {
     Market.VN: "VNINDEX",
-    Market.US: "SPY",
+    Market.US: "SPY.US",
     Market.HK: "^HSI",
     Market.SG: "^STI",
     Market.JP: "^N225",
@@ -124,9 +124,13 @@ MARKET_DEFAULT_SOURCE: dict[str, str] = {
     Market.JP: "yfinance",
 }
 
-# yfinance ticker suffix per market (for non-US exchanges)
-YFINANCE_SUFFIX: dict[str, str] = {
-    Market.US: "",
+# Hậu tố sàn gắn vào `symbol.ticker` cho mọi mã global. `symbol.ticker` là khoá duy
+# nhất TOÀN hệ thống, mã VN để trần → mã global bắt buộc có hậu tố, nếu không mã US
+# đè lên mã VN cùng tên (CAT, ABT, UPS, ... 49 mã S&P 500).
+# .HK/.SI/.T trùng luôn hậu tố Yahoo; `.US` thì KHÔNG — YfinanceProvider cắt đi trước khi gọi.
+US_TICKER_SUFFIX = ".US"
+TICKER_SUFFIX: dict[str, str] = {
+    Market.US: US_TICKER_SUFFIX,
     Market.HK: ".HK",
     Market.SG: ".SI",
     Market.JP: ".T",

@@ -382,7 +382,7 @@ MARKET_CONFIG_SEED: list[dict] = [
     },
     {
         "market": "US",
-        "benchmark": "SPY",
+        "benchmark": "SPY.US",
         "risk_free_rate": 0.043,
         "currency": "USD",
         "scoring_variant": "growth",

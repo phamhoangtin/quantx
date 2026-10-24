@@ -213,7 +213,7 @@ for M in $MARKETS; do
     market_ok=1
 
     case "$M" in
-        US) BENCH="SPY" ;;
+        US) BENCH="SPY.US" ;;
         HK) BENCH="^HSI" ;;
         SG) BENCH="^STI" ;;
         JP) BENCH="^N225" ;;

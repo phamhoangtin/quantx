@@ -7,6 +7,7 @@ import {
   FlaskConical,
   MessageCircleQuestion,
   Settings,
+  GraduationCap,
 } from "lucide-react";
 
 export type NavItem = {
@@ -18,7 +19,7 @@ export type NavItem = {
 };
 
 /**
- * The 7 routes — front_end.md §3, in the order specified there.
+ * The routes — front_end.md §3 order, plus `/learning` (added 2026-10-19).
  * `/stock/[ticker]` is a dynamic route; the sidebar links to a concrete
  * placeholder ticker (FPT) since there is no "current ticker" outside of
  * that route itself.
@@ -44,6 +45,12 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Hỏi đáp",
     icon: MessageCircleQuestion,
     matchPrefix: "/ask",
+  },
+  {
+    href: "/learning",
+    label: "Học chỉ số",
+    icon: GraduationCap,
+    matchPrefix: "/learning",
   },
   { href: "/settings", label: "Cài đặt", icon: Settings, matchPrefix: "/settings" },
 ];

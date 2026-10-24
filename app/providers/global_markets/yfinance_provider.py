@@ -5,7 +5,7 @@ from datetime import date
 import pandas as pd
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from app.core.constants import MARKET_BENCHMARKS, YFINANCE_SUFFIX, Market
+from app.core.constants import MARKET_BENCHMARKS, TICKER_SUFFIX, US_TICKER_SUFFIX, Market
 from app.core.logging import logger
 from app.providers.base import BaseProvider
 
@@ -13,9 +13,9 @@ from app.providers.base import BaseProvider
 # Default ticker universes cho initial backfill (curated large-cap + ETF ngành).
 # User có thể mở rộng sau bằng cách thêm row vào bảng `symbol`.
 #
-# Quy ước: KHÔNG kèm suffix ở đây. `fetch_symbols()` tự gắn YFINANCE_SUFFIX
-# theo market (.HK / .SI / .T) trước khi trả ra → downstream (backfill/sync)
-# nhận thẳng yf-ticker hợp lệ và lưu nguyên vào `symbol.ticker` / `price_daily`.
+# Quy ước: KHÔNG kèm suffix ở đây. `fetch_symbols()` tự gắn TICKER_SUFFIX
+# theo market (.US / .HK / .SI / .T) trước khi trả ra → downstream (backfill/sync)
+# lưu nguyên vào `symbol.ticker` / `price_daily`.
 # ─────────────────────────────────────────────────────────────────────────────
 DEFAULT_US_TICKERS: list[str] = [
     # Mega-cap tech
@@ -98,8 +98,8 @@ class YfinanceProvider(BaseProvider):
         Fetch OHLCV từ Yahoo Finance.
 
         Args:
-            ticker: yfinance ticker đã đầy đủ suffix (VD: 'AAPL', '0700.HK',
-                    'D05.SI', '7203.T', '^HSI')
+            ticker: ticker DB đã đầy đủ suffix (VD: 'AAPL.US', '0700.HK',
+                    'D05.SI', '7203.T', '^HSI'). `.US` bị cắt trước khi gọi Yahoo.
             start: Ngày bắt đầu
             end: Ngày kết thúc (exclusive trong yfinance — tự +1 ngày)
 
@@ -112,9 +112,11 @@ class YfinanceProvider(BaseProvider):
         # yfinance end là exclusive — cộng thêm 1 ngày để lấy đủ end
         end_exclusive = end + timedelta(days=1)
 
+        yf_ticker = ticker.removesuffix(US_TICKER_SUFFIX)
+
         try:
             raw = yf.download(
-                ticker,
+                yf_ticker,
                 start=start.strftime("%Y-%m-%d"),
                 end=end_exclusive.strftime("%Y-%m-%d"),
                 auto_adjust=True,
@@ -146,10 +148,10 @@ class YfinanceProvider(BaseProvider):
         Trả về danh sách default tickers theo market (seed cho backfill).
         Không query API — dùng hardcoded list.
 
-        `ticker` đã kèm suffix yfinance (.HK/.SI/.T). Với HK/SG/JP còn kèm 1 row
+        `ticker` đã kèm suffix sàn (.US/.HK/.SI/.T). Với HK/SG/JP còn kèm 1 row
         pseudo-ticker cho index benchmark (^HSI/^STI/^N225) để RS không degraded.
         """
-        suffix = YFINANCE_SUFFIX.get(market, "")
+        suffix = TICKER_SUFFIX.get(market, "")
         benchmark = MARKET_BENCHMARKS.get(market, "")
         tickers = _TICKER_MAP.get(market, [])
 

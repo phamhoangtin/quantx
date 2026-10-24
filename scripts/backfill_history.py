@@ -34,6 +34,7 @@ from app.core.constants import MARKET_BENCHMARKS, Market
 from app.core.logging import logger
 from app.ingestion.price_ingestion import PriceIngestion
 from app.storage.database import db_session
+from app.storage.repositories.symbol_repo import SymbolRepository
 from app.storage.schema import init_schema
 
 
@@ -151,11 +152,24 @@ def run(
             if not symbols:
                 return 1
 
-            # Upsert tất cả symbols vào DB trước
-            n_symbols = ingestion.ensure_symbols(symbols)
-            logger.info(f"[backfill] Đã upsert {n_symbols} symbols vào DB")
-
-            tickers = [s["ticker"] for s in symbols]
+            if market == Market.VN:
+                # Upsert tất cả symbols vào DB trước
+                n_symbols = ingestion.ensure_symbols(symbols)
+                logger.info(f"[backfill] Đã upsert {n_symbols} symbols vào DB")
+                tickers = [s["ticker"] for s in symbols]
+            else:
+                # Global: bảng `symbol` là nguồn universe (scripts/sync_universe.py mở
+                # rộng theo rổ chỉ số). List curated của provider chỉ là seed — chỉ thêm
+                # mã CHƯA có, để không bật lại mã đã active=false (vd Yahoo 404).
+                symbol_repo = SymbolRepository(conn)
+                seed = [s for s in symbols if symbol_repo.get(s["ticker"]) is None]
+                if seed:
+                    ingestion.ensure_symbols(seed)
+                    logger.info(f"[backfill] Seed {len(seed)} symbols mới vào DB")
+                tickers = symbol_repo.get_tickers(market)
+                if limit:
+                    tickers = tickers[:limit]
+                logger.info(f"[backfill] {len(tickers)} ticker active từ bảng symbol")
             summary = ingestion.ingest_batch(
                 tickers, start_date, end_date,
                 force=force,

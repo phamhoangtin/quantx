@@ -2,7 +2,7 @@
 YfinanceProvider — universe seed + suffix + chuẩn hoá OHLCV.
 
 Khoá:
-  - fetch_symbols trả ticker ĐÃ kèm suffix sàn (.HK/.SI/.T); US giữ trần.
+  - fetch_symbols trả ticker ĐÃ kèm suffix sàn (.US/.HK/.SI/.T) — kể cả US, để không đè mã VN cùng tên.
   - HK/SG/JP kèm 1 pseudo-row cho index benchmark (^HSI/^STI/^N225); US không.
   - Market.JP có universe (trước đây rỗng → backfill JP nạp 0 mã).
   - fetch_ohlcv: 7 cột chuẩn, adj_close = close (auto_adjust), volume int, drop NaN close.
@@ -16,7 +16,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from app.core.constants import MARKET_BENCHMARKS, YFINANCE_SUFFIX, Market
+from app.core.constants import MARKET_BENCHMARKS, TICKER_SUFFIX, Market
 from app.providers.global_markets.yfinance_provider import YfinanceProvider
 
 
@@ -29,19 +29,18 @@ def test_every_global_market_has_universe(market):
     assert all(r["market"] == market for r in rows)
 
 
-@pytest.mark.parametrize("market", ["HK", "SG", "JP"])
-def test_non_us_tickers_carry_exchange_suffix(market):
-    suffix = YFINANCE_SUFFIX[market]
+@pytest.mark.parametrize("market", ["US", "HK", "SG", "JP"])
+def test_tickers_carry_exchange_suffix(market):
+    suffix = TICKER_SUFFIX[market]
     rows = YfinanceProvider().fetch_symbols(market)
     equities = [r for r in rows if not r["ticker"].startswith("^")]
     assert equities, "phải có ít nhất vài mã cổ phiếu"
     assert all(r["ticker"].endswith(suffix) for r in equities)
 
 
-def test_us_tickers_have_no_suffix():
+def test_us_benchmark_is_regular_ticker():
     rows = YfinanceProvider().fetch_symbols("US")
-    assert all("." not in r["ticker"] for r in rows)
-    assert any(r["ticker"] == "SPY" for r in rows)   # benchmark là ticker thường
+    assert any(r["ticker"] == "SPY.US" == MARKET_BENCHMARKS["US"] for r in rows)
 
 
 @pytest.mark.parametrize(
@@ -118,6 +117,16 @@ def test_fetch_ohlcv_end_is_made_inclusive(fake_yf):
     YfinanceProvider().fetch_ohlcv("AAPL", date(2024, 1, 1), date(2024, 1, 10))
     # yfinance end exclusive → provider phải +1 ngày
     assert fake_yf.calls[0]["end"] == "2024-01-11"
+
+
+@pytest.mark.parametrize(
+    "db_ticker,yahoo_ticker",
+    [("AAPL.US", "AAPL"), ("BRK-B.US", "BRK-B"), ("0700.HK", "0700.HK"), ("^HSI", "^HSI")],
+)
+def test_fetch_ohlcv_strips_us_suffix_only(fake_yf, db_ticker, yahoo_ticker):
+    # `.US` là hậu tố nội bộ của DB, Yahoo không hiểu; .HK/.SI/.T thì giữ nguyên
+    YfinanceProvider().fetch_ohlcv(db_ticker, date(2024, 1, 1), date(2024, 1, 10))
+    assert fake_yf.calls[0]["ticker"] == yahoo_ticker
 
 
 def test_fetch_ohlcv_empty_frame_returns_empty_schema(monkeypatch):

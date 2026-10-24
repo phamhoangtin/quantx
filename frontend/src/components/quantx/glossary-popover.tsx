@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   Popover,
   PopoverContent,
@@ -15,14 +16,17 @@ import type { GlossaryEntry } from "@/lib/glossary";
  * degrades to a fixed Vietnamese fallback string, never crashes.
  *
  * Esc-to-close and outside-click come from Radix's Popover primitive for
- * free (front_end.md §8).
+ * free (front_end.md §8). `learnHref` points at the matching lesson on
+ * `/learning` when one exists.
  */
 export function GlossaryPopover({
   label,
   entry,
+  learnHref,
 }: {
   label: string;
   entry: GlossaryEntry | null;
+  learnHref?: string;
 }) {
   return (
     <Popover>
@@ -46,6 +50,14 @@ export function GlossaryPopover({
           <p className="mono-num mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
             {entry.source}
           </p>
+        ) : null}
+        {learnHref ? (
+          <Link
+            href={learnHref}
+            className="mt-2 block text-xs text-quantx-accent hover:underline"
+          >
+            Học kỹ hơn về chỉ số này →
+          </Link>
         ) : null}
       </PopoverContent>
     </Popover>
